@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data sources - UK Environment Map</title>
+  <meta name="description" content="Where the information on the UK Environment Map comes from, its licences and its limits.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="page">
+  <main>
+    <a href="index.html">Back to the map</a>
+    <h1>Data sources</h1>
+
+    <h2>Our own researched entries</h2>
+    <p>The markers on the map and the UK-wide figures were gathered by hand. Each one is labelled “Hand-researched” and links to its own source. They are kept apart from the official datasets below.</p>
+
+    <h2>Emissions per person</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://www.gov.uk/government/statistics/uk-local-authority-and-regional-greenhouse-gas-emissions-statistics-2005-to-2024">UK local authority and regional greenhouse gas emissions statistics, 2005 to 2024</a>, Department for Energy Security and Net Zero</dd></div>
+      <div class="fact"><dt>Published</dt><dd>25 June 2026. Downloaded 26 December 2026.</dd></div>
+      <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
+      <div class="fact"><dt>Covers</dt><dd>All 361 local authorities in England, Scotland, Wales and Northern Ireland, every year from 2005 to 2024.</dd></div>
+      <div class="fact"><dt>What we did</dt><dd>We added up carbon dioxide, methane and nitrous oxide from every sector, then divided by the number of residents. The results match the government’s own per-person table.</dd></div>
+      <div class="fact"><dt>What is missing</dt><dd>Aviation, shipping, military transport and fluorinated gases. Emissions from making imported goods are not included either. A small amount could not be tied to any area: it is in the UK average but not on the map.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>A high figure does not mean a council is doing badly. The City of London has many offices and few residents. Na h-Eileanan Siar (the Western Isles) has high emissions from peatland. Councils have little influence over some emissions.</dd></div>
+    </dl>
+
+    <h2>Fly-tipping</h2>
+    <p>Fly-tipping means dumping waste illegally. It is not the same as dropping litter.</p>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://www.gov.uk/government/statistics/fly-tipping-statistics-for-england">Fly-tipping statistics for England</a>, Department for Environment, Food and Rural Affairs. The council figures are on <a href="https://www.data.gov.uk/dataset/1388104c-3599-4cd2-abb5-ca8ddeeb4c9c/fly-tipping_in_england_">data.gov.uk</a>.</dd></div>
+      <div class="fact"><dt>Published</dt><dd>25 February 2026. Downloaded 26 December 2026.</dd></div>
+      <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
+      <div class="fact"><dt>Covers</dt><dd>England only: 296 councils, from 2019-20 to 2024-25. Scotland, Wales and Northern Ireland are not in this data. Defra says earlier years cannot be compared, so we leave them out.</dd></div>
+      <div class="fact"><dt>What we did</dt><dd>We show Defra’s own figures for incidents per 1,000 people, rounded to one decimal place. Barnsley and Sheffield were given new area codes in 2025, so we matched their old codes to the new ones.</dd></div>
+      <div class="fact"><dt>What is missing</dt><dd>Fylde has no figure for 2024-25. Councils formed by a merger have no figures for the years before they existed. Fly-tips cleared by private landowners, or handled by the Environment Agency, are not counted.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>Councils count in different ways. In 2024-25, 25 counted only fly-tips reported by the public, and one changed its method during the year. These have dashed borders on the map. Councils that look hardest for fly-tipping often record the most.</dd></div>
+    </dl>
+
+    <h2>Flood warnings</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://environment.data.gov.uk/flood-monitoring/doc/reference">Environment Agency real-time flood monitoring API</a></dd></div>
+      <div class="fact"><dt>Updated</dt><dd>Read live when you choose the Weather layer, then every 15 minutes while it stays on. The page shows when it was last checked. Area positions were downloaded on 26 December 2026.</dd></div>
+      <div class="fact"><dt>Licence</dt><dd>This uses Environment Agency flood and river level data from the real-time data API (Beta), provided under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
+      <div class="fact"><dt>Covers</dt><dd>England only. Scotland, Wales and Northern Ireland run their own flood services.</dd></div>
+      <div class="fact"><dt>What is shown</dt><dd>Severe flood warnings, flood warnings and flood alerts that are in force. Warnings no longer in force are left out. This is what is happening now, not a record of past floods.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>Do not rely on this map in an emergency. Use <a href="https://check-for-flooding.service.gov.uk/">Check for flooding</a>. Each marker is the middle of a warning area, not the exact place that will flood.</dd></div>
+    </dl>
+
+    <h2>Temperature and rainfall by region</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://www.metoffice.gov.uk/research/climate/maps-and-data/uk-and-regional-series">Met Office UK and regional series</a>, made from weather station readings</dd></div>
+      <div class="fact"><dt>Updated</dt><dd>Files dated 1 December 2026, downloaded by hand on 26 December 2026</dd></div>
+      <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. The Met Office does not endorse this site.</dd></div>
+      <div class="fact"><dt>Covers</dt><dd>The whole UK: an average for the UK and for ten regions. Rainfall from 1836, temperature from 1884.</dd></div>
+      <div class="fact"><dt>Missing</dt><dd>December 2026 and the 2026 yearly figures were not yet published.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>These are averages over large areas, not towns. A winter runs from December to February and is named after the year it ends in.</dd></div>
+    </dl>
+
+    <h2>National Lottery nature grants</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://www.heritagefund.org.uk/about/insight/open-data">The National Lottery Heritage Fund open data</a></dd></div>
+      <div class="fact"><dt>Updated</dt><dd>Files last changed on 19 October 2026, with awards up to September 2026. Downloaded on 26 December 2026. The Fund updates them every three months.</dd></div>
+      <div class="fact"><dt>Licence</dt><dd><a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a></dd></div>
+      <div class="fact"><dt>Covers</dt><dd>England, Scotland, Wales and Northern Ireland: 834 grants in 237 council areas.</dd></div>
+      <div class="fact"><dt>How grants are chosen</dt><dd>Grants in the Fund&rsquo;s &ldquo;Landscapes, Nature and Parks&rdquo; category whose title or description mentions nature, or grants from a dedicated nature programme. Awarded from April 2013, &pound;10,000 or more. Emergency, Covid and organisation support funding is left out, as are projects mainly about a built feature.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>A grant is not the total cost of a project or proof that it worked. Amounts are the National Lottery share only. The area can be where the organisation is based. Some nature projects are missed, and some entries are only partly about nature.</dd></div>
+    </dl>
+
+    <h2>Recorded wildlife sightings</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://nbnatlas.org">NBN Atlas</a> and its data partners, listed below. <a href="https://nbnatlas.freshdesk.com/support/solutions/articles/201000131927-nbn-atlas-terms-of-use">Terms of use</a>.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd>Retrieved 26 December 2026</dd></div>
+      <div class="fact"><dt>Licence</dt><dd>Each record is shared under CC0, CC BY, CC BY-NC or the Open Government Licence. CC BY-NC records may not be used commercially, and this site does not make money. <a href="https://nbnatlas.freshdesk.com/support/solutions/articles/201000131300">NBN Atlas guide to these licences</a>.</dd></div>
+      <div class="fact"><dt>What is shown</dt><dd>Hedgehog, water vole, red squirrel and otter: sightings from 2016 to 2026 that a checker accepted, in squares of 10 km. This site has grouped the individual records into a count for each square. The Isle of Man and records with no grid square are left off.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>These are recorded sightings, not population numbers. A blank square means no records, not that the animal is absent.</dd></div>
+    </dl>
+    <div id="sighting-credits"></div>
+
+    <h2>Renewable energy projects</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract">Renewable Energy Planning Database</a>, Department for Energy Security and Net Zero.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd>October 2026 extract, downloaded 26 December 2026. Published quarterly.</dd></div>
+      <div class="fact"><dt>Licence</dt><dd>Open Government Licence v3.0.</dd></div>
+      <div class="fact"><dt>What is shown</dt><dd>Projects in all four nations that are operational, under construction or awaiting construction. It includes battery storage sites and waste incinerators, which the database lists alongside renewable sources. The address and postcode fields are left out, although some site names mention a street. Positions are rounded to about 1 km, names that look like a home are withheld, and operators are shown only when they look like an organisation.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>The database covers electricity projects over 150 kW. This site has not checked the entries. A project awaiting construction may never be built.</dd></div>
+    </dl>
+
+    <h2>Council area borders</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://geoportal.statistics.gov.uk/">Local Authority Districts, May 2026</a>, simplified so the map loads quickly. Borders are approximate when you zoom in.</dd></div>
+      <div class="fact"><dt>Licence</dt><dd>Source: Office for National Statistics licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.</dd></div>
+    </dl>
+
+    <h2>Background map and UK outline</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Background map</dt><dd>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</dd></div>
+      <div class="fact"><dt>UK outline</dt><dd>Source: Office for National Statistics licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2024.</dd></div>
+    </dl>
+  </main>
+<script src="js/credits.js"></script>
+</body>
+</html>
