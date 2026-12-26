@@ -5,88 +5,133 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UK Environment Map</title>
   <meta name="description" content="A map of environmental projects around the UK: what was done, what it cost and whether it worked.">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <link rel="canonical" href="https://bullet-thief.github.io/uk-environment-map/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0d0d0d">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="UK Environment Map">
+  <meta property="og:description" content="Environmental projects around the UK: what was done, what it cost and whether it worked.">
+  <meta property="og:url" content="https://bullet-thief.github.io/uk-environment-map/">
+  <meta property="og:image" content="https://bullet-thief.github.io/uk-environment-map/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Outline of the United Kingdom with the words UK Environment Map">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css"
+        integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="anonymous">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the map or list</a>
 
-  <header class="site-header">
-    <h1>UK Environment Map</h1>
-    <p>See what was done, what it cost and whether it worked.</p>
-    <div class="actions" id="actions" hidden>
+  <aside class="sidebar" id="sidebar" aria-label="Menu">
+    <button type="button" class="grip" id="sheet-grip" aria-expanded="false" aria-controls="sidebar" aria-label="Show more options"></button>
+    <div class="side-head">
+      <h1>UK Environment Map</h1>
+      <button type="button" class="icon-button" id="side-hide" aria-label="Hide the menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg>
+      </button>
+    </div>
+    <p class="tagline">See what was done, what it cost and whether it worked.</p>
+
+    <div class="toolbar" id="toolbar" role="search" aria-label="Find places" hidden>
+      <input type="search" id="search" aria-label="Search by place or project name" placeholder="Search places and projects…" autocomplete="off">
       <div class="switch" role="group" aria-label="View">
         <button type="button" id="view-map" aria-pressed="true">Map</button>
         <button type="button" id="view-list" aria-pressed="false">List</button>
       </div>
+      <div class="results">
+        <p id="results" role="status"></p>
+        <button type="button" class="text-button" id="results-action" hidden></button>
+      </div>
+
+      <div class="filters" id="filters" role="group" aria-label="Filter by layer">
+        <div class="theme" data-layers=""></div>
+
+        <h2>Nature and land</h2>
+        <div class="theme" data-layers="Wildlife Land"></div>
+        <div class="live" id="sightings-bar" hidden>
+          <label for="species">Recorded sightings</label>
+          <select id="species">
+            <option value="">Choose a species</option>
+            <option value="hedgehog">Hedgehog</option>
+            <option value="water-vole">Water vole</option>
+            <option value="red-squirrel">Red squirrel</option>
+            <option value="otter">Otter</option>
+          </select>
+          <button type="button" class="text-button" id="species-about" hidden>About these sightings</button>
+        </div>
+        <div class="live categories" id="land-bar" role="group" aria-label="Filter land news by category" hidden></div>
+
+        <h2>Climate and energy</h2>
+        <div class="theme" data-layers="Weather Energy"></div>
+        <div class="live" id="flood-bar" hidden>
+          <p id="flood-status" role="status"></p>
+          <button type="button" class="text-button" id="flood-list">See flood warnings</button>
+          <button type="button" class="text-button" id="climate-open">Climate charts</button>
+        </div>
+        <div class="live" id="energy-bar" role="group" aria-label="Filter renewable energy projects" hidden>
+          <label for="energy-group">Technology</label>
+          <select id="energy-group">
+            <option value="">All technologies</option>
+            <option value="wind">Wind</option>
+            <option value="solar">Solar</option>
+            <option value="battery">Battery storage</option>
+            <option value="water">Hydro and marine</option>
+            <option value="bio">Bioenergy and waste</option>
+            <option value="other">Other</option>
+          </select>
+          <label for="energy-status">Status</label>
+          <select id="energy-status">
+            <option value="0" selected>Operational</option>
+            <option value="1">Under construction</option>
+            <option value="2">Awaiting construction</option>
+            <option value="">All three</option>
+          </select>
+        </div>
+
+        <h2>Local action</h2>
+        <div class="theme" data-layers="Projects Litter Buildings"></div>
+      </div>
+
+      <div class="overlays">
+        <h2><label for="shading">Shade council areas</label></h2>
+        <select id="shading"><option value="">None</option></select>
+        <button type="button" class="text-button" id="find-area" hidden>Find an area</button>
+        <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" checked> Show researched markers</label>
+      </div>
+    </div>
+
+    <nav class="side-links" id="actions" hidden>
       <button type="button" id="open-national" aria-expanded="false" aria-controls="panel">UK-wide figures</button>
       <button type="button" id="open-about" aria-expanded="false" aria-controls="panel">About</button>
-    </div>
-  </header>
-
-  <div class="toolbar" id="toolbar" role="search" aria-label="Find places" hidden>
-    <div class="search">
-      <label for="search">Search</label>
-      <input type="search" id="search" placeholder="Place or project name" autocomplete="off">
-    </div>
-    <div class="results">
-      <p id="results" role="status"></p>
-      <button type="button" class="text-button" id="results-action" hidden></button>
-    </div>
-    <div class="overlays">
-      <label for="shading">Shade<span class="label-full">&nbsp;areas</span></label>
-      <select id="shading"><option value="">None</option></select>
-      <button type="button" class="text-button" id="find-area" hidden>Find an area</button>
-    </div>
-    <div class="filters" id="filters" role="group" aria-label="Filter by layer"></div>
-    <div class="live" id="flood-bar" hidden>
-      <p id="flood-status" role="status"></p>
-      <button type="button" class="text-button" id="flood-list" aria-label="List of flood warnings"><span class="label-full">See warnings</span><span class="label-short">List</span></button>
-      <button type="button" class="text-button" id="climate-open" aria-label="Charts of temperature and rainfall by region"><span class="label-full">Climate charts</span><span class="label-short">Charts</span></button>
-    </div>
-    <div class="live categories" id="land-bar" role="group" aria-label="Filter land news by category" hidden></div>
-    <div class="live energy" id="energy-bar" role="group" aria-label="Filter renewable energy projects" hidden>
-      <label for="energy-technology">Technology</label>
-      <select id="energy-technology"><option value="">All technologies</option></select>
-      <label for="energy-status">Status</label>
-      <select id="energy-status"><option value="">All statuses</option></select>
-    </div>
-    <div class="live" id="sightings-bar" hidden>
-      <label for="species">Recorded sightings</label>
-      <select id="species">
-        <option value="">Choose a species</option>
-        <option value="hedgehog">Hedgehog</option>
-        <option value="water-vole">Water vole</option>
-        <option value="red-squirrel">Red squirrel</option>
-        <option value="otter">Otter</option>
-      </select>
-      <button type="button" class="text-button" id="species-about" aria-label="About these sightings" hidden>About<span class="label-full">&nbsp;these</span></button>
-    </div>
-  </div>
-
-  <div class="messages" id="messages" role="status"></div>
-  <noscript><p class="message">This site needs JavaScript to be switched on.</p></noscript>
+    </nav>
+  </aside>
 
   <main class="stage" id="main" tabindex="-1">
+    <div class="messages" id="messages" role="status"></div>
+    <noscript><p class="message">This site needs JavaScript to be switched on.</p></noscript>
     <div class="view">
-      <div id="map" role="region" aria-label="Map of UK entries. Arrow keys move the map, plus and minus zoom."></div>
+      <div id="map" role="region" aria-label="Map of UK entries"></div>
       <section class="list" id="list" aria-label="List of entries" hidden></section>
+      <button type="button" class="menu-open" id="side-show" hidden>Menu</button>
+      <details class="legend" id="legend" hidden><summary>Key</summary><div id="legend-body"></div></details>
     </div>
-
-    <aside class="panel" id="panel" aria-labelledby="panel-title" hidden>
-      <button type="button" class="panel-grip" id="panel-grip" aria-expanded="false" aria-label="Show panel full height"></button>
-      <div class="panel-top">
-        <p class="layer-name" id="panel-layer"></p>
-        <button type="button" class="panel-close" id="panel-close" aria-label="Close panel">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>
-        </button>
-      </div>
-      <h2 id="panel-title" tabindex="-1"></h2>
-      <div id="panel-body"></div>
-    </aside>
+    <footer class="credits" id="credits"></footer>
   </main>
+
+  <aside class="panel" id="panel" aria-labelledby="panel-title" hidden>
+    <button type="button" class="grip" id="panel-grip" aria-expanded="false" aria-label="Show panel full height"></button>
+    <div class="panel-top">
+      <p class="layer-name" id="panel-layer"></p>
+      <button type="button" class="icon-button" id="panel-close" aria-label="Close panel">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>
+      </button>
+    </div>
+    <h2 id="panel-title" tabindex="-1"></h2>
+    <div id="panel-body"></div>
+  </aside>
 
   <template id="about-text">
     <p>This map collects environmental projects from around the UK, so that other towns can find ideas they could copy.</p>
@@ -96,7 +141,7 @@
     <p>Every entry links to its source, such as a government page, a university or a trade news site. The first figures were gathered from summaries in web searches, then compared with the pages themselves.</p>
     <p>“Not yet checked” means nobody has compared the entry with its source. “Checked against the source” means we opened the source and it supports everything in the entry. It does not mean we tested the result ourselves.</p>
 
-    <p>“Shade areas” is different. It shows official statistics, not our own research. <a href="sources.html">See all data sources</a>.</p>
+    <p>“Shade council areas” is different. It shows official statistics, not our own research. <a href="sources.html">See all data sources</a>.</p>
 
     <h3>What to be careful about</h3>
     <ul>
@@ -104,21 +149,22 @@
       <li>Costs are not like for like. Some are grants or one funder’s share, not the total. Each entry says which.</li>
       <li>Some results were reported by the people who ran or funded the project. Read “Be aware” on each entry.</li>
       <li>“Not found” means we do not have that information. We never estimate a missing figure.</li>
-      <li>Marker positions are approximate, and nearby markers are spread apart until you zoom in.</li>
+      <li>Marker positions are approximate. A number means several entries close together: choose it to zoom in.</li>
     </ul>
 
     <h3>Corrections</h3>
     <p>Each entry shows when it was last checked. If something is wrong, <a href="corrections.html">report a correction</a>.</p>
 
     <h3>Map credits</h3>
-    <p>The background map is from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. The UK outline is from the <a href="https://geoportal.statistics.gov.uk/">Office for National Statistics</a>, under the Open Government Licence v3.0.</p>
+    <p>The background map is from <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://openmaptiles.org">OpenMapTiles</a>, with data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. The UK outline is from the <a href="https://geoportal.statistics.gov.uk/">Office for National Statistics</a>, under the Open Government Licence v3.0.</p>
   </template>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"
+          integrity="sha256-6ZgdNFWrBbxJPxG37BYUjURFM1ci3B9I7/uKvM+Jbbk=" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"
           integrity="sha256-uOhwxdKyl3LxDJ+pppPIuJaqyFQO1nAePMYwTGg/69s=" crossorigin="anonymous"></script>
   <script src="js/data.js"></script>
+  <script src="js/map.js"></script>
   <script src="js/shading.js"></script>
   <script src="js/floods.js"></script>
   <script src="js/climate.js"></script>

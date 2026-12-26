@@ -11,7 +11,7 @@
     Weather: { short: 'Weather', label: 'Weather events and climate effects', shape: '<path d="M12 2.5 22.5 21h-21Z"/>' },
     Litter: { short: 'Litter', label: 'Litter initiatives', shape: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>' },
     Buildings: { short: 'Buildings', label: 'Sustainable buildings', shape: '<path d="M12 2 22 10v12H2V10Z"/>' },
-    Land: { short: 'Land', label: 'Land and investment news', shape: '<path d="M4 2h3v20H4ZM7 3h15l-5 5.5 5 5.5H7Z"/>' },
+    Land: { short: 'Land', label: 'Land and investment news', shape: '' },
     Energy: { short: 'Energy', label: 'Renewable energy projects', shape: '<path d="M13 1 3 14h7l-2 9 13-15h-8Z"/>' }
   };
 
@@ -36,28 +36,26 @@
     'Not stated': 'We have not confirmed whether this is the total cost.'
   };
 
-  const FALLBACK_BOUNDS = [[49.8, -8.2], [60.9, 1.9]];
-
   const byId = (id) => document.getElementById(id);
   const panel = byId('panel');
-  const markers = []; // { entry, marker, home }, where home is the position in the CSV
 
   // Must match the bottom sheet rule in styles.css.
   const sheetQuery = window.matchMedia('(max-width: 720px) and (min-height: 501px)');
   const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  let map = null;
-  let keepUkInView = null; // refits the whole UK, if the visitor has not zoomed in
+  let map = null; // from map.js
   let shading = null; // official statistics, from shading.js
   let floods = null; // live warnings, from floods.js
   let climate = null; // region charts, from climate.js
   let sightings = null; // species squares, from sightings.js
   let energy = null; // renewable energy projects, from energy.js
-  let panLimit = null; // how far the map can be dragged
   let data = { places: [], national: [] };
   let layerFilter = null; // a key of LAYERS, or null for all
   let category = null; // a land news category, or null for all
-  let openPanel = null; // { kind, marker, opener, onClose } while the panel is open
+  let openPanel = null; // { kind, id, opener, url, onClose } while the panel is open
+  let applying = false; // true while an address is being followed, so it is not rewritten
+  let started = false;
+  let hidSidebar = false; // the drawer closed the menu to make room
 
   /* ---------- Building blocks ---------- */
 
@@ -70,7 +68,11 @@
 
   // Only ever receives a known layer and category, so no CSV text reaches innerHTML.
   function symbol(layer, kind) {
-    const shape = Object.hasOwn(CATEGORIES, kind) ? CATEGORIES[kind] : LAYERS[layer].shape;
+    // Land news has no single shape on the map, so its own symbol shows all four.
+    const shape = Object.hasOwn(CATEGORIES, kind) ? CATEGORIES[kind]
+      : layer === 'Land'
+        ? Object.values(CATEGORIES).map((path, index) => `<g transform="translate(${(index % 2) * 13} ${Math.floor(index / 2) * 13}) scale(0.46)">${path}</g>`).join('')
+        : LAYERS[layer].shape;
     return `<svg class="symbol layer-${layer}" viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
   }
 
@@ -80,25 +82,19 @@
     return node;
   }
 
-  function refitMap() {
-    if (!map) return;
-    map.invalidateSize({ pan: false });
-    // The credits change height, so check the fit even if the map did not change size.
-    if (keepUkInView && map.options.maxBounds) keepUkInView();
-    // Re-centre straight away if the new size leaves the UK off to one side.
-    if (map.options.maxBounds) map.panInsideBounds(panLimit, { animate: false });
-  }
-
   function showMessage(title, items = []) {
     const box = make('div', 'message');
+    const dismiss = make('button', 'text-button', 'Dismiss');
+    dismiss.type = 'button';
+    dismiss.addEventListener('click', () => box.remove());
     box.append(make('p', '', title));
     if (items.length) {
       const list = make('ul');
       items.forEach((item) => list.append(make('li', '', item)));
       box.append(list);
     }
+    box.append(dismiss);
     byId('messages').append(box);
-    refitMap();
   }
 
   function fact(term, value, note) {
@@ -155,14 +151,18 @@
   }
 
   function landFacts(entry) {
+    // A planning decision has no buyer, seller or price, so say that once.
+    const sale = [entry.buyer, entry.seller, entry.price];
+    const noSale = sale.every((value) => /^not a sale/i.test(value));
     return [
       fact('Date', longDate(entry.date)),
       fact('Category', entry.category),
       fact('What happened', entry.summary),
-      fact('Buyer', entry.buyer),
-      fact('Seller', entry.seller),
+      ...(noSale
+        ? [fact('Buyer, seller and price', [...sale].sort((a, b) => b.length - a.length)[0])]
+        : [fact('Buyer', entry.buyer), fact('Seller', entry.seller)]),
       fact('Area', entry.area_ha && `${Number(entry.area_ha).toLocaleString('en-GB')} hectares`),
-      fact('Price', entry.price),
+      ...(noSale ? [] : [fact('Price', entry.price)]),
       fact('Stated purpose', entry.purpose),
       fact('Concerns raised, and by whom', entry.concerns),
       fact('Response', entry.response)
@@ -204,33 +204,24 @@
 
   /* ---------- Side panel ---------- */
 
-  function markSelected(marker, isSelected) {
-    const element = marker && marker.getElement();
-    if (element) element.classList.toggle('is-selected', isSelected);
+  // Panels take room from the map and never cover it. On phones they are sheets at
+  // the bottom; on narrower desktop windows the menu makes way for the drawer.
+  const narrowQuery = window.matchMedia('(max-width: 1199px)');
+  const isSheet = () => sheetQuery.matches;
+
+  function setSidebar(isShown) {
+    document.body.classList.toggle('no-sidebar', !isShown);
+    byId('side-show').hidden = isShown;
   }
 
-  // On phones the panel is a sheet that covers the bottom of the map. Let the map
-  // move freely underneath, so a marker in the south can be brought into view.
-  // Returns how many pixels of the map are covered.
-  function fitSheet() {
-    const isSheet = Boolean(openPanel) && sheetQuery.matches;
-    const covered = isSheet
-      ? Math.max(0, byId('map').getBoundingClientRect().bottom - panel.getBoundingClientRect().top)
-      : 0;
-    byId('map').style.setProperty('--covered', `${covered}px`); // lifts the map credits
-    if (map) map.setMaxBounds(isSheet ? null : panLimit);
-    refitMap();
-    return covered;
+  function setTall(element, grip, isTall) {
+    element.classList.toggle('is-tall', isTall);
+    byId(grip).setAttribute('aria-expanded', String(isTall));
   }
 
-  function setSheetTall(isTall) {
-    panel.classList.toggle('is-tall', isTall);
-    byId('panel-grip').setAttribute('aria-expanded', String(isTall));
-  }
-
-  // Tap the grip to change the sheet's height, or swipe it up or down.
-  function connectGrip() {
-    const grip = byId('panel-grip');
+  // Tap a grip to change a sheet's height, or swipe it up or down.
+  function connectGrip(element, gripId, onDismiss) {
+    const grip = byId(gripId);
     let startY = null;
     let swiped = false;
 
@@ -245,24 +236,23 @@
       startY = null;
       if (Math.abs(distance) < 30) return;
       swiped = true;
-      if (distance < 0) setSheetTall(true);
-      else if (panel.classList.contains('is-tall')) setSheetTall(false);
-      else closePanel();
+      if (distance < 0) setTall(element, gripId, true);
+      else if (element.classList.contains('is-tall')) setTall(element, gripId, false);
+      else onDismiss();
     });
     grip.addEventListener('pointercancel', () => { startY = null; });
     grip.addEventListener('click', () => {
-      if (!swiped) setSheetTall(!panel.classList.contains('is-tall'));
+      if (!swiped) setTall(element, gripId, !element.classList.contains('is-tall'));
       swiped = false;
     });
   }
 
   // onShown runs once the panel is in place; onClose when it closes or is replaced.
-  function showPanel({ kind, title, layer, category: subtype, content, marker, opener, onShown, onClose }) {
-    if (openPanel) {
-      markSelected(openPanel.marker, false);
-      if (openPanel.onClose) openPanel.onClose();
-    }
-    openPanel = { kind, marker, opener, onClose };
+  function showPanel({ kind, title, layer, category: subtype, content, id, at, opener, url, onShown, onClose }) {
+    if (openPanel && openPanel.onClose) openPanel.onClose();
+    // Closing should return to the whole UK if that is what was showing before.
+    const wasHome = openPanel ? openPanel.wasHome : Boolean(map && map.isHome());
+    openPanel = { kind, id, opener: opener || document.activeElement, url, onClose, wasHome };
 
     byId('panel-layer').replaceChildren();
     if (layer) fillLayerName(byId('panel-layer'), layer, subtype);
@@ -272,46 +262,57 @@
     byId('open-about').setAttribute('aria-expanded', String(kind === 'about'));
 
     panel.hidden = false;
-    setSheetTall(false);
+    document.body.classList.add('has-panel');
+    setTall(panel, 'panel-grip', false);
     panel.scrollTop = 0;
-    const covered = fitSheet();
-    if (marker) {
-      markSelected(marker, true);
-      map.panInside(marker.getLatLng(), {
-        paddingTopLeft: [60, 60],
-        paddingBottomRight: [60, covered + 60],
-        animate: !calmQuery.matches
-      });
+    if (!isSheet() && narrowQuery.matches && !document.body.classList.contains('no-sidebar')) {
+      hidSidebar = true;
+      setSidebar(false);
     }
-    if (onShown) onShown(covered);
+    if (map) {
+      map.select(id || null);
+      // Wait for the map to take up its new size before moving to the place.
+      if (at) requestAnimationFrame(() => requestAnimationFrame(() => map.reveal(at[0], at[1])));
+    }
+    if (onShown) requestAnimationFrame(() => requestAnimationFrame(onShown));
     byId('panel-title').focus({ preventScroll: true });
+    writeUrl(true);
   }
 
   function closePanel({ returnFocus = true } = {}) {
     if (!openPanel) return;
-    const { marker, opener, onClose } = openPanel;
-    markSelected(marker, false);
+    const { id, opener, onClose, wasHome } = openPanel;
     if (onClose) onClose();
     openPanel = null;
     panel.hidden = true;
+    document.body.classList.remove('has-panel');
     byId('open-national').setAttribute('aria-expanded', 'false');
     byId('open-about').setAttribute('aria-expanded', 'false');
-    fitSheet();
-    const target = marker ? marker.getElement() : opener;
-    if (returnFocus && target) target.focus({ preventScroll: true });
+    if (hidSidebar) { hidSidebar = false; setSidebar(true); }
+    if (map) {
+      map.select(null);
+      if (wasHome) requestAnimationFrame(() => requestAnimationFrame(() => map.home()));
+    }
+    writeUrl();
+    const target = (id && map && map.elementFor(id)) || (opener && opener.isConnected ? opener : byId('search'));
+    if (returnFocus) target.focus({ preventScroll: true });
   }
 
-  function showEntry(entry, marker) {
+  const slug = (text) => simplify(text).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  function showEntry(entry) {
     showPanel({
       kind: 'entry',
       title: entry.name,
       layer: entry.layer,
       category: entry.category,
-      marker,
+      id: entry.id,
+      at: [entry.lat, entry.lon],
+      url: { entry: entry.id },
       content: [
         make('p', 'place', entry.place),
         ...details(entry),
-        make('p', 'panel-note', 'The marker position is approximate. Nearby markers are spread apart until you zoom in.')
+        make('p', 'panel-note', 'The marker position is approximate.')
       ]
     });
   }
@@ -331,7 +332,8 @@
       kind: 'national',
       title: 'UK-wide figures',
       content: nationalContent(),
-      opener: byId('open-national')
+      opener: byId('open-national'),
+      url: { panel: 'national' }
     });
   }
 
@@ -343,7 +345,7 @@
       `${checked} of ${all.length} entries have been checked against their source so far.`;
     const body = make('div', 'about');
     body.append(content);
-    showPanel({ kind: 'about', title: 'About this map', content: [body], opener: byId('open-about') });
+    showPanel({ kind: 'about', title: 'About this map', content: [body], opener: byId('open-about'), url: { panel: 'about' } });
   }
 
   function togglePanel(kind, show) {
@@ -369,7 +371,7 @@
     const action = byId('results-action');
     const layerIsEmpty = layerFilter && !data.places.some((entry) => entry.layer === layerFilter);
     const isFiltered = Boolean(layerFilter || category || byId('search').value.trim());
-    let text = `${count} of ${data.places.length} places`;
+    let text = `${count} of ${data.places.length} researched places`;
     action.hidden = true;
 
     if (layerIsEmpty) {
@@ -382,49 +384,60 @@
     } else if (isFiltered) {
       if (!count) text = 'No places match.';
       action.textContent = 'Show all places';
-      action.onclick = () => {
-        byId('search').value = '';
-        setLayer(null);
-        byId('search').focus();
-      };
+      action.onclick = showAll;
       action.hidden = false;
     }
     if (byId('results').textContent !== text) byId('results').textContent = text;
   }
 
+  function showAll() {
+    byId('search').value = '';
+    setLayer(null);
+    byId('search').focus();
+  }
+
+  // Researched markers can be hidden while areas are shaded.
+  const markersWanted = () => !(shading.current() && !byId('show-markers').checked);
+
+  function drawPlaces(matches) {
+    if (!map) return;
+    map.points('places', (markersWanted() ? matches : []).map((entry) => ({
+      id: entry.id,
+      lat: entry.lat,
+      lon: entry.lon,
+      entry,
+      cls: 'pin-place',
+      icon: symbol(entry.layer, entry.category),
+      label: `${entry.name}, ${entry.place}. ${LAYERS[entry.layer].label}${entry.category ? `, ${entry.category}` : ''}`,
+      title: `${entry.name}, ${entry.place}`
+    })), {
+      radius: 34,
+      onPick: (item) => showEntry(item.entry),
+      onStack: (items) => showPanel({
+        kind: 'stack',
+        title: `${items.length} places here`,
+        content: items.map((item) => card(item.entry, 'h3'))
+      }),
+      cluster: () => ({ cls: 'cluster-place', noun: 'researched places' })
+    });
+  }
+
   // Search and layer filters apply to the map and the list together.
   function update() {
     const matches = matchingPlaces();
-
-    if (map) {
-      markers.forEach(({ entry, marker }) => {
-        if (matches.includes(entry)) marker.addTo(map);
-        else {
-          if (openPanel && openPanel.marker === marker) closePanel({ returnFocus: false });
-          marker.remove();
-        }
-      });
-      spreadMarkers();
-      if (openPanel) markSelected(openPanel.marker, true);
-    }
-
-    if (energy && layerFilter === 'Energy') {
+    drawPlaces(matches);
+    if (layerFilter === 'Energy') {
       // That layer comes from its own file, so it writes its own list and count.
       const shown = energy.search(simplify(byId('search').value).split(/\s+/).filter(Boolean));
       byId('list').replaceChildren(...shown.cards);
       byId('results').textContent = shown.text;
       byId('results-action').textContent = 'Show all places';
-      byId('results-action').onclick = () => {
-        byId('search').value = '';
-        setLayer(null);
-        byId('search').focus();
-      };
+      byId('results-action').onclick = showAll;
       byId('results-action').hidden = false;
     } else {
       byId('list').replaceChildren(...matches.map((entry) => card(entry, 'h2')));
       describeResults(matches.length);
     }
-    refitMap();
   }
 
   function setCategory(value) {
@@ -444,6 +457,7 @@
       button.addEventListener('click', () => {
         setCategory(name || null);
         update();
+        writeUrl();
       });
       return button;
     });
@@ -454,35 +468,38 @@
     layerFilter = layer;
     setCategory(null);
     byId('land-bar').hidden = layer !== 'Land';
-    byId('filters').querySelectorAll('button').forEach((button) => {
+    byId('filters').querySelectorAll('.theme button').forEach((button) => {
       button.setAttribute('aria-pressed', String((button.dataset.layer || null) === layer));
     });
+    if (openPanel && ['entry', 'stack'].includes(openPanel.kind)) closePanel({ returnFocus: false });
+    energy.filterChanged(layer);
     update();
     shading.filterChanged(layer);
     floods.filterChanged(layer);
     climate.filterChanged(layer);
     sightings.filterChanged(layer);
-    energy.filterChanged(layer);
     if (openPanel && openPanel.kind === 'national') byId('panel-body').replaceChildren(...nationalContent());
+    writeUrl();
   }
 
   // The filter buttons double as the map legend.
   function drawFilters() {
-    const all = make('button', '', 'All');
-    const buttons = [all, ...Object.keys(LAYERS).map((layer) => {
-      const button = make('button');
-      const { label, short } = LAYERS[layer];
-      button.innerHTML = symbol(layer);
-      button.append(make('span', 'label-full', label), make('span', 'label-short', short));
-      button.setAttribute('aria-label', label);
-      button.dataset.layer = layer;
-      return button;
-    })];
-    buttons.forEach((button) => {
-      button.type = 'button';
-      button.addEventListener('click', () => setLayer(button.dataset.layer || null));
+    byId('filters').querySelectorAll('.theme').forEach((theme) => {
+      const layers = theme.dataset.layers ? theme.dataset.layers.split(' ') : [''];
+      theme.replaceChildren(...layers.map((layer) => {
+        const button = make('button');
+        button.type = 'button';
+        button.dataset.layer = layer;
+        if (layer) {
+          button.innerHTML = symbol(layer);
+          button.append(make('span', '', LAYERS[layer].label));
+        } else {
+          button.append(make('span', '', 'All researched places'));
+        }
+        button.addEventListener('click', () => setLayer(layer || null));
+        return button;
+      }));
     });
-    byId('filters').replaceChildren(...buttons);
     drawCategories();
   }
 
@@ -492,165 +509,163 @@
     byId('list').hidden = !isList;
     // The map keeps its size while hidden, so it is ready when shown again.
     byId('map').classList.toggle('is-hidden', isList);
+    document.body.classList.toggle('is-list', isList);
     byId('view-map').setAttribute('aria-pressed', String(!isList));
     byId('view-list').setAttribute('aria-pressed', String(isList));
+    writeUrl();
   }
 
-  /* ---------- Map ---------- */
+  /* ---------- Key and credits ---------- */
 
-  // Nearby places would hide each other when zoomed out, so push overlapping
-  // markers apart on screen. They return to their real position on zooming in.
-  function spreadMarkers() {
-    // Short maps get smaller markers, so they need less pushing apart.
-    const isShort = map.getSize().y < 400;
-    map.getContainer().classList.toggle('is-short', isShort);
-    const minGap = isShort ? 19 : 32; // between marker centres, in pixels
-
-    const shown = markers.filter(({ marker }) => map.hasLayer(marker));
-    const points = shown.map(({ home }) => map.latLngToLayerPoint(home));
-    for (let round = 0; round < 60; round += 1) {
-      let moved = false;
-      for (let i = 0; i < points.length; i += 1) {
-        for (let j = i + 1; j < points.length; j += 1) {
-          let gap = points[j].subtract(points[i]);
-          let distance = gap.distanceTo([0, 0]);
-          if (distance >= minGap - 0.5) continue;
-          if (distance < 0.01) {
-            gap = L.point(1, 0); // same spot: separate sideways
-            distance = 1;
-          }
-          const shift = gap.multiplyBy((minGap - Math.min(distance, minGap)) / 2 / distance);
-          points[i] = points[i].subtract(shift);
-          points[j] = points[j].add(shift);
-          moved = true;
-        }
-      }
-      if (!moved) break;
-    }
-    shown.forEach(({ marker, home }, index) => {
-      const moved = points[index].distanceTo(map.latLngToLayerPoint(home)) > 1;
-      marker.setLatLng(moved ? map.layerPointToLatLng(points[index]) : home);
-    });
+  const keys = new Map(); // one key per thing on the map
+  function setLegend(id, node) {
+    if (node) keys.set(id, node);
+    else keys.delete(id);
+    byId('legend-body').replaceChildren(...keys.values());
+    byId('legend').hidden = !keys.size;
   }
 
-  function addMarker(entry) {
-    const marker = L.marker([entry.lat, entry.lon], {
-      icon: L.divIcon({ className: 'marker', html: symbol(entry.layer, entry.category), iconSize: [36, 36] }),
-      riseOnHover: true
-    });
-    markers.push({ entry, marker, home: marker.getLatLng() });
-
-    marker.on('click', () => showEntry(entry, marker));
-    // Leaflet builds a new element each time a filter brings the marker back.
-    marker.on('add', () => {
-      const element = marker.getElement();
-      const kind = entry.category ? `, ${entry.category}` : '';
-      element.setAttribute('aria-label', `${entry.name}, ${entry.place}. ${LAYERS[entry.layer].label}${kind}`);
-      element.title = `${entry.name}, ${entry.place}`;
-      // Leaflet makes markers focusable but does not turn Enter or Space into a click.
-      element.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        event.stopPropagation();
-        showEntry(entry, marker);
+  const notes = new Map();
+  const BASE_CREDIT = [
+    { text: 'OpenFreeMap', href: 'https://openfreemap.org' }, ' © ', { text: 'OpenMapTiles', href: 'https://openmaptiles.org' },
+    ' Data from ', { text: 'OpenStreetMap', href: 'https://www.openstreetmap.org/copyright' }, '. UK outline: ',
+    { text: 'ONS', href: 'https://geoportal.statistics.gov.uk/' }, ', ',
+    { text: 'OGL v3', href: 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/' },
+    '. Contains OS data © Crown copyright and database right 2024'
+  ];
+  function drawCredits() {
+    byId('credits').replaceChildren(...[BASE_CREDIT, ...notes.values()].map((parts) => {
+      const line = make('span');
+      parts.forEach((part) => {
+        if (typeof part === 'string') { line.append(part); return; }
+        const link = make('a', '', part.text);
+        link.href = part.href;
+        line.append(link);
       });
-    });
+      return line;
+    }));
+  }
+  function setCredit(id, parts) {
+    if (parts) notes.set(id, parts);
+    else notes.delete(id);
+    drawCredits();
   }
 
-  function drawMap(outline) {
-    const ukBounds = L.latLngBounds(outline ? outline.flat() : FALLBACK_BOUNDS);
-    // Extra room to the south, so the credits never have to cover Cornwall.
-    const height = ukBounds.getNorth() - ukBounds.getSouth();
-    panLimit = ukBounds.pad(0.1).extend([ukBounds.getSouth() - height * 0.25, ukBounds.getWest()]);
-    map = L.map('map', {
-      zoomSnap: 0.25,
-      maxZoom: 14, // the outline is accurate to about 200 m, so go no closer
-      maxBounds: panLimit,
-      maxBoundsViscosity: 1,
-      zoomAnimation: !calmQuery.matches,
-      fadeAnimation: !calmQuery.matches,
-      markerZoomAnimation: !calmQuery.matches,
-      inertia: !calmQuery.matches
-    });
-    map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  /* ---------- Shareable addresses ---------- */
 
-    // Leave room for the map credits along the bottom edge. They can wrap.
-    const creditsHeight = () => Math.max(20, map.attributionControl.getContainer().offsetHeight);
-    const fitUk = () => map.fitBounds(ukBounds, {
-      paddingTopLeft: [10, 10],
-      paddingBottomRight: [10, creditsHeight() + 10],
-      animate: false
-    });
-    fitUk();
-
-    // Never zoom out further than the whole UK. If the whole UK is in view when
-    // the map changes size, fit it to the new space.
-    const limitZoom = () => {
-      const showsWholeUk = map.getZoom() <= map.getMinZoom();
-      const zoom = map.getBoundsZoom(ukBounds, false, L.point(20, creditsHeight() + 20));
-      if (showsWholeUk) {
-        map.options.minZoom = 0;
-        fitUk();
-      }
-      map.setMinZoom(zoom);
-    };
-    map.setMinZoom(map.getZoom());
-    map.on('resize', limitZoom);
-    keepUkInView = limitZoom;
-
-    // Without the outline we cannot hide other countries, so show no background.
-    if (!outline) {
-      showMessage('The UK outline could not load, so only the markers are shown. Refresh to try again.');
-      return;
+  function currentQuery() {
+    const query = new URLSearchParams();
+    const old = new URLSearchParams(location.search);
+    if (old.has('preview')) query.set('preview', old.get('preview'));
+    const add = (name, value) => { if (value) query.set(name, value); };
+    add('layer', layerFilter && layerFilter.toLowerCase());
+    add('category', category && slug(category));
+    add('q', byId('search').value.trim());
+    add('view', byId('list').hidden ? '' : 'list');
+    const shade = shading.current();
+    add('shade', shade || (shading.belongsTo(layerFilter) ? 'none' : ''));
+    if (shade && !byId('show-markers').checked) add('markers', 'off');
+    if (layerFilter === 'Energy') {
+      const filters = energy.filters();
+      add('group', filters.group);
+      add('status', filters.status);
     }
+    add('species', sightings.current());
+    if (openPanel) Object.entries(openPanel.url || {}).forEach(([name, value]) => add(name, value));
+    return query.toString();
+  }
 
-    let warned = false;
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 14,
-      bounds: ukBounds,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).on('tileerror', () => {
-      if (warned) return;
-      warned = true;
-      showMessage('Some of the background map could not load. Check your internet connection.');
-    }).addTo(map);
+  // Opening something adds a history entry, so Back closes it. Filters do not.
+  function writeUrl(push = false) {
+    if (applying || !started) return;
+    const query = currentQuery();
+    const next = `${location.pathname}${query ? `?${query}` : ''}`;
+    if (next === `${location.pathname}${location.search}`) return;
+    history[push && openPanel && openPanel.url ? 'pushState' : 'replaceState'](null, '', next);
+  }
 
-    // Cover the world with one shape that has UK-shaped holes in it. The large
-    // padding keeps other countries covered while the map is being dragged.
-    const world = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
-    L.polygon([world, ...outline], {
-      className: 'mask',
-      renderer: L.svg({ padding: 2 }),
-      interactive: false,
-      smoothFactor: 0.5,
-      attribution: 'UK outline: <a href="https://geoportal.statistics.gov.uk/">ONS</a>, <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">OGL v3</a>. Contains OS data &copy; Crown copyright and database right 2024'
-    }).addTo(map);
+  async function applyUrl() {
+    const query = new URLSearchParams(location.search);
+    const get = (name) => query.get(name) || '';
+    applying = true;
+    try {
+      closePanel({ returnFocus: false });
+      const layer = Object.keys(LAYERS).find((key) => key.toLowerCase() === get('layer')) || null;
+      byId('search').value = get('q');
+      byId('show-markers').checked = get('markers') !== 'off';
+      energy.set({ group: get('group'), status: get('status') });
+      setLayer(layer);
+      const wanted = Object.keys(CATEGORIES).find((name) => slug(name) === get('category'));
+      if (wanted && layer === 'Land') { setCategory(wanted); update(); }
+      setView(get('view') === 'list' || !map ? 'list' : 'map');
+      if (get('shade')) await shading.set(get('shade'));
+      if (get('species') && layer === 'Wildlife') await sightings.set(get('species'));
+      if (get('entry')) {
+        const entry = data.places.find((item) => item.id === get('entry'));
+        if (entry) {
+          showEntry(entry);
+          if (map) map.reveal(entry.lat, entry.lon, 9);
+        } else showMessage('That entry is not on the site. It may have been renamed or removed.');
+      } else if (get('energy') && layer === 'Energy') energy.open(get('energy'));
+      else if (get('area')) await shading.openArea(get('area'));
+      else if (get('panel') === 'national') showNational();
+      else if (get('panel') === 'about') showAbout();
+      else if (get('panel') === 'climate' && layer === 'Weather') await climate.open();
+      else if (get('panel') === 'floods' && layer === 'Weather') floods.openList();
+    } finally {
+      applying = false;
+      writeUrl();
+    }
   }
 
   /* ---------- Start ---------- */
 
   function connectControls() {
     byId('panel-close').addEventListener('click', () => closePanel());
-    connectGrip();
-    sheetQuery.addEventListener('change', fitSheet);
+    connectGrip(panel, 'panel-grip', () => closePanel());
+    const sidebar = byId('sidebar');
+    connectGrip(sidebar, 'sheet-grip', () => {});
+    byId('side-hide').addEventListener('click', () => { hidSidebar = false; setSidebar(false); byId('side-show').focus(); });
+    byId('side-show').addEventListener('click', () => {
+      if (narrowQuery.matches) closePanel({ returnFocus: false });
+      hidSidebar = false;
+      setSidebar(true);
+      byId('side-hide').focus();
+    });
+    sheetQuery.addEventListener('change', () => setSidebar(true));
     byId('open-national').addEventListener('click', () => togglePanel('national', showNational));
     byId('open-about').addEventListener('click', () => togglePanel('about', showAbout));
     byId('view-map').addEventListener('click', () => setView('map'));
     byId('view-list').addEventListener('click', () => setView('list'));
-    byId('search').addEventListener('input', update);
+    let waiting = 0;
+    byId('search').addEventListener('input', () => {
+      clearTimeout(waiting);
+      waiting = setTimeout(() => { update(); writeUrl(); }, 250);
+    });
+    byId('show-markers').addEventListener('change', () => { update(); writeUrl(); });
+
     const shared = {
-      make, showPanel, closePanel, showMessage, refitMap, calmQuery,
+      make, showPanel, closePanel, showMessage, calmQuery,
+      get map() { return map; },
+      legend: setLegend,
+      credit: setCredit,
       // Area shading and species squares take turns on the map.
       clearShading: () => shading.clear(),
       clearSightings() {
         if (sightings) sightings.clear();
-        if (layerFilter === 'Energy') setLayer(null); // its dots would cover the shaded areas
+        if (layerFilter === 'Energy') setLayer(null); // its markers would cover the shaded areas
+      },
+      // A module changed what is shown.
+      changed() {
+        if (!shading) return;
+        byId('markers-choice').hidden = !shading.current();
+        if (started) drawPlaces(matchingPlaces());
+        writeUrl();
       },
       fact,
       correctionLink,
       simplify,
       update,
-      getMap: () => map,
       openKind: () => openPanel && openPanel.kind
     };
     shading = EnvShading.connect(shared);
@@ -658,6 +673,7 @@
     climate = EnvClimate.connect(shared);
     sightings = EnvSightings.connect(shared);
     energy = EnvEnergy.connect(shared);
+    window.addEventListener('popstate', applyUrl);
     document.addEventListener('keydown', (event) => {
       // In the search box, Escape clears the text instead.
       if (event.key === 'Escape' && event.target !== byId('search')) closePanel();
@@ -679,9 +695,17 @@
       EnvData.load(),
       EnvData.loadOutline().catch(() => null)
     ]);
+    // Each researched entry gets an address made from its name.
+    const used = new Map();
+    data.places.forEach((entry) => {
+      const base = slug(entry.name);
+      used.set(base, (used.get(base) || 0) + 1);
+      entry.id = used.get(base) > 1 ? `${base}-${used.get(base)}` : base;
+    });
 
     drawFilters();
     connectControls();
+    drawCredits();
     byId('actions').hidden = false;
     byId('toolbar').hidden = false;
     if (data.warnings.length) {
@@ -690,20 +714,28 @@
     if (data.previewing) {
       showMessage('Preview: entries marked “Draft” are not approved and are not on the public site.');
     }
-    setLayer(null);
 
-    if (!window.L) {
+    if (window.maplibregl) {
+      try {
+        map = EnvMap.create({
+          container: byId('map'),
+          outline,
+          make,
+          calm: calmQuery,
+          onTileError: () => showMessage('The background map could not load. Markers and the UK outline still work.')
+        });
+        if (!outline) showMessage('The UK outline could not load, so only the markers are shown. Refresh to try again.');
+      } catch (error) {
+        map = null; // no WebGL, for example
+      }
+    }
+    if (!map) {
       byId('view-map').disabled = true;
-      setView('list');
       showMessage('The map could not load, so here is the list. Check your internet connection, then refresh.');
-      return;
     }
 
-    // Draw the map last, so it fits the UK to the space that is really left.
-    drawMap(outline);
-    data.places.forEach(addMarker);
-    update();
-    map.on('zoomend resize', spreadMarkers);
+    started = true;
+    await applyUrl();
   }
 
   start();

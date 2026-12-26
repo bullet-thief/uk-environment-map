@@ -33,8 +33,10 @@
     function chart(name, key) {
       const measure = MEASURES[key];
       const series = data.regions[region][key];
-      const values = series[period];
       const first = series.first;
+      // Stop at the last year with a figure: the newest one may be unfinished.
+      let values = series[period];
+      while (values.length && !isKnown(values[values.length - 1])) values = values.slice(0, -1);
       const end = first + values.length - 1;
       const width = 332;
       const height = 160;
@@ -126,7 +128,12 @@
       const body = make('tbody');
       addRow(head, ['Year', 'Temperature', 'Rainfall'], true);
       const first = Math.min(temperature.first, rainfall.first);
-      const end = temperature.first + temperature[period].length - 1;
+      const lastYear = (series) => {
+        let index = series[period].length - 1;
+        while (index >= 0 && !isKnown(series[period][index])) index -= 1;
+        return series.first + index;
+      };
+      const end = Math.max(lastYear(temperature), lastYear(rainfall));
       for (let year = end; year >= first; year -= 1) {
         addRow(body, [
           String(year),
@@ -204,14 +211,16 @@
         title: 'Temperature and rainfall',
         content: content(),
         opener: button,
-        onShown: () => { const map = app.getMap(); if (map) map.attributionControl.addAttribution(CREDIT); },
-        onClose: () => { const map = app.getMap(); if (map) map.attributionControl.removeAttribution(CREDIT); }
+        url: { panel: 'climate' },
+        onShown: () => app.credit('climate', [CREDIT]),
+        onClose: () => app.credit('climate', null)
       });
     }
 
     button.addEventListener('click', open);
 
     return {
+      open: () => (app.openKind() === 'climate' ? null : open()),
       filterChanged(layerName) {
         if (layerName !== 'Weather' && app.openKind() === 'climate') closePanel({ returnFocus: false });
       }

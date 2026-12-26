@@ -21,7 +21,7 @@
       measure: 'Tonnes of CO2e per person',
       averageName: 'UK average',
       publisher: 'Department for Energy Security and Net Zero',
-      credit: 'Emissions: <a href="sources.html">DESNZ</a>',
+      credit: ['Emissions: ', 'DESNZ'],
       intro: (year, average) => `Greenhouse gases produced in each council area in ${year}, divided by the number of people living there. The UK average is ${average} tonnes.`,
       warnings: [
         'A high figure does not mean a council is doing badly. Industry, farming, peatland, main roads or having few residents can all push it up, and councils have little influence over some emissions.',
@@ -38,7 +38,7 @@
       measure: 'Fly-tipping incidents per 1,000 people',
       averageName: 'England average',
       publisher: 'Department for Environment, Food and Rural Affairs',
-      credit: 'Fly-tipping: <a href="sources.html">Defra</a>',
+      credit: ['Fly-tipping: ', 'Defra'],
       nation: 'England', // the only nation covered
       intro: (year, average) => `Fly-tipping means dumping waste illegally. It is not the same as dropping litter. These are the incidents councils in England reported in ${year}, for every 1,000 residents. The England average is ${average}.`,
       warnings: [
@@ -55,7 +55,7 @@
       bands: ['1', '2 to 3', '4 to 6', '7 to 10', '11 or more'],
       legend: () => 'Nature grants, April 2013 to September 2026',
       publisher: 'The National Lottery Heritage Fund',
-      credit: 'Grants: <a href="sources.html">National Lottery Heritage Fund</a>',
+      credit: ['Grants: ', 'National Lottery Heritage Fund'],
       intro: () => 'Nature and environment projects that the National Lottery Heritage Fund gave £10,000 or more to, from April 2013 to September 2026. Choose an area to see them.',
       warnings: [
         'A grant is not the total cost of a project, or proof that it worked. Amounts are the National Lottery share only, and some larger projects show only their first, development grant.',
@@ -90,7 +90,7 @@
     let current = ''; // a key of DATASETS, or '' for none
     let cameFrom = ''; // the layer filter that switched the shading on, if one did
     let borders = null; // the download of council borders, shared by the datasets
-    const loaded = {}; // dataset key -> { info, layer, legend, shapes }
+    const loaded = {}; // dataset key -> { info, areas }
 
     // The dataset on show. These are only used while one is.
     const dataset = () => DATASETS[current];
@@ -110,54 +110,49 @@
 
     function style(area, steps) {
       const value = last(area.values);
-      const base = { color: '#0d0d0d', weight: 0.7, opacity: 1, fillOpacity: 0.9, dashArray: null };
-      if (!isKnown(value)) return { ...base, color: '#6a6a6a', fillColor: '#0d0d0d' };
-      const shaded = { ...base, fillColor: colourFor(value, steps) };
-      return PARTIAL[area.basis] ? { ...shaded, color: '#ffffff', weight: 1.2, dashArray: '2 3' } : shaded;
+      const base = { line: '#0d0d0d', width: 0.7, dashed: false };
+      if (!isKnown(value)) return { ...base, line: '#6a6a6a', fill: '#0d0d0d' };
+      const shaded = { ...base, fill: colourFor(value, steps) };
+      return PARTIAL[area.basis] ? { ...shaded, line: '#ffffff', width: 1.2, dashed: true } : shaded;
     }
 
-    function highlight(code, isSelected) {
-      const { shapes, info: figures } = loaded[current];
-      const shape = shapes.get(code);
-      if (!shape) return;
-      shape.setStyle(isSelected
-        ? { color: '#ffffff', weight: 2, dashArray: null }
-        : style(figures.areas[code], dataset().steps));
-      if (isSelected) shape.bringToFront();
+    function words(code) {
+      const { name, values, grants } = info().areas[code];
+      const value = last(values);
+      const figure = dataset().list ? counted(grants.length) : (isKnown(value) ? `${show(value)} ${dataset().tip}` : NO_DATA);
+      return `${name}: ${figure}`;
     }
 
-    function buildLayer(map, key, figures, areas) {
-      const { steps, tip, credit } = DATASETS[key];
-      const shapes = new Map(); // area code -> its shape on the map
-      if (!map.getPane('shading')) map.createPane('shading').style.zIndex = 350; // above the map images, below the mask
-      const layer = L.geoJSON(areas, {
-        pane: 'shading',
-        renderer: L.svg({ pane: 'shading', padding: 0.5 }),
-        smoothFactor: 0, // simplifying each area alone would open gaps between them
-        style: (feature) => style(figures.areas[feature.properties.code], steps),
-        attribution: `${credit}, ${published(figures.published)}, OGL v3. Area borders: ONS 2026`,
-        onEachFeature: ({ properties: { code } }, shape) => {
-          shapes.set(code, shape);
-          const { name, values } = figures.areas[code];
-          const value = last(values);
-          const words = DATASETS[key].list
-            ? counted(figures.areas[code].grants.length)
-            : (isKnown(value) ? `${show(value)} ${tip}` : NO_DATA);
-          const text = make('span', '', `${name}: ${words}`);
-          shape.bindTooltip(text, { sticky: true, className: 'area-tip' });
-          shape.on('click', () => { shape.closeTooltip(); showArea(code); });
-        }
-      });
+    // Every position in an area's outline, as [lat, lon].
+    function pointsOf(code) {
+      const feature = loaded[current].areas.features.find((item) => item.properties.code === code);
+      const all = [];
+      const walk = (part) => (typeof part[0] === 'number' ? all.push([part[1], part[0]]) : part.forEach(walk));
+      walk(feature.geometry.coordinates);
+      return all;
+    }
 
-      const legend = L.control({ position: 'topright' }); // empty sea, on phones too
-      legend.onAdd = () => buildLegend(key, figures);
-      return { layer, legend, shapes };
+    function draw() {
+      const map = app.map;
+      const { areas, info: figures } = loaded[current];
+      const { steps, credit } = dataset();
+      if (!map) return;
+      map.shape('shading', {
+        type: 'FeatureCollection',
+        features: areas.features.map((feature) => ({
+          type: 'Feature',
+          geometry: feature.geometry,
+          properties: { key: feature.properties.code, ...style(figures.areas[feature.properties.code], steps) }
+        }))
+      }, { tip: words, onClick: (code) => showArea(code) });
+      app.legend('shading', buildLegend(current, figures));
+      app.credit('shading', [credit[0], { text: credit[1], href: 'sources.html' }, `, ${published(figures.published)}, OGL v3. Area borders: ONS 2026`]);
     }
 
     function buildLegend(key, figures) {
       const { steps, bands, list: isList, legend: title } = DATASETS[key];
       const areas = Object.values(figures.areas);
-      const box = make('div', 'legend');
+      const box = make('div');
       const list = make('ul');
       const addRow = (label, className, colour) => {
         const row = make('li');
@@ -174,8 +169,7 @@
       }).reverse().forEach(([label, colour]) => addRow(label, '', colour));
       if (areas.some(({ basis }) => PARTIAL[basis])) addRow('Counted differently', 'is-partial');
       if (areas.some(({ values }) => !isKnown(last(values)))) addRow(isList ? 'None matched' : NO_DATA, 'is-empty');
-      box.append(make('p', 'legend-title', title(last(figures.years))), list,
-        make('p', 'legend-note', 'Markers are our own researched entries.'));
+      box.append(make('p', 'legend-title', title(last(figures.years))), list);
       return box;
     }
 
@@ -402,18 +396,15 @@
         title: area.name,
         content,
         opener: finder,
-        onClose: () => highlight(code, false),
-        onShown: (covered) => {
-          const map = app.getMap();
-          const shape = map && loaded[current].shapes.get(code);
-          if (!shape) return;
-          highlight(code, true);
-          const animate = !app.calmQuery.matches;
-          if (zoom) {
-            map.fitBounds(shape.getBounds(), { maxZoom: 9, paddingTopLeft: [40, 40], paddingBottomRight: [40, covered + 40], animate });
-          } else {
-            map.panInside(shape.getBounds().getCenter(), { paddingTopLeft: [60, 60], paddingBottomRight: [60, covered + 60], animate });
-          }
+        url: { area: code },
+        onClose: () => { if (app.map) app.map.highlight('shading', ''); },
+        onShown: () => {
+          const map = app.map;
+          if (!map) return;
+          map.highlight('shading', code);
+          const all = pointsOf(code);
+          if (zoom) map.fit(all, 9);
+          else map.reveal(all.reduce((sum, point) => sum + point[0], 0) / all.length, all.reduce((sum, point) => sum + point[1], 0) / all.length);
         }
       });
     }
@@ -457,7 +448,7 @@
     /* ---------- Choosing a dataset ---------- */
 
     async function load(key) {
-      const map = app.getMap();
+      const map = app.map;
       const figures = fetchJson(DATASETS[key].file);
       // The borders are no use without a map. A failed download can be tried again.
       if (map && !borders) {
@@ -470,13 +461,14 @@
         data.years = [''];
         Object.values(data.areas).forEach((area) => { area.values = [area.grants.length || null]; });
       }
-      loaded[key] = { info: data, shapes: new Map(), ...(map ? buildLayer(map, key, data, areas) : {}) };
+      loaded[key] = { info: data, areas };
     }
 
     function hide() {
       if (['area', 'finder'].includes(app.openKind())) closePanel({ returnFocus: false });
-      const shown = loaded[current];
-      if (shown && shown.layer) { shown.layer.remove(); shown.legend.remove(); }
+      if (app.map) app.map.removeShape('shading');
+      app.legend('shading', null);
+      app.credit('shading', null);
       finder.hidden = true;
       current = '';
     }
@@ -486,12 +478,13 @@
       if (key) app.clearSightings();
       current = key;
       choice.value = key;
+      app.changed();
       if (key && !loaded[key]) {
         choice.setAttribute('aria-busy', 'true');
         try {
           await load(key);
         } catch (error) {
-          if (current === key) { current = ''; choice.value = ''; }
+          if (current === key) { current = ''; choice.value = ''; app.changed(); }
           app.showMessage(`${DATASETS[key].title} could not load: ${error.message}. Try choosing it again.`);
         } finally {
           choice.removeAttribute('aria-busy');
@@ -499,17 +492,9 @@
       }
       // Something else may have been chosen while this was loading.
       if (key && current === key) {
-        const map = app.getMap();
-        const { layer, legend, info: figures } = loaded[key];
-        if (map && layer) {
-          layer.addTo(map);
-          // Dashed borders would otherwise be half hidden by their neighbours.
-          loaded[key].shapes.forEach((shape, code) => { if (PARTIAL[figures.areas[code].basis]) shape.bringToFront(); });
-          legend.addTo(map);
-        }
+        draw();
         finder.hidden = false;
       }
-      app.refitMap();
     }
 
     choice.append(...Object.entries(DATASETS).map(([key, { title, nation }]) => {
@@ -539,7 +524,23 @@
       if (current) choose('');
     }
 
-    return { filterChanged, clear };
+    async function openArea(code) {
+      if (current && !loaded[current]) await load(current);
+      if (current && Object.hasOwn(info().areas, code)) {
+        draw();
+        showArea(code, { zoom: true });
+      }
+    }
+
+    return {
+      filterChanged,
+      clear,
+      openArea,
+      current: () => current,
+      // A choice made by the visitor, or by an address they followed.
+      set: (key) => { cameFrom = ''; return choose(Object.hasOwn(DATASETS, key) ? key : ''); },
+      belongsTo: (layerName) => BELONGS[layerName] || ''
+    };
   }
 
   window.EnvShading = { connect };

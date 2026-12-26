@@ -14,9 +14,6 @@
     2: { name: 'Flood warning', short: 'Warning', meaning: 'Flooding is expected. Immediate action required.' },
     3: { name: 'Flood alert', short: 'Alert', meaning: 'Flooding is possible. Be prepared.' }
   };
-  // Leaflet stacks markers by screen position plus this, so the gaps must be large.
-  // Warnings go above our own researched markers (0), and alerts below them.
-  const STACK = { 1: 200000, 2: 100000, 3: -100000 };
   const DROP = '<path d="M12 2C12 2 4.5 11 4.5 15.5a7.5 7.5 0 0 0 15 0C19.5 11 12 2 12 2Z"/>';
 
   const byId = (id) => document.getElementById(id);
@@ -48,9 +45,7 @@
     let updated = null; // when the feed says it last changed
     let failed = false;
     let shownId = null; // the warning open in the panel
-    let outline = null;
-    let group = null; // markers on the map
-    let legend = null;
+    let drawn = false; // markers and key are on the map
 
     async function getJson(url) {
       const response = await fetch(url, { cache: 'no-cache' });
@@ -156,29 +151,31 @@
     }
 
     function showList() {
-      showPanel({ kind: 'floods', title: 'Flood warnings', content: listContent(), opener: listButton });
+      showPanel({ kind: 'floods', title: 'Flood warnings', content: listContent(), opener: listButton, url: { panel: 'floods' } });
     }
 
     function removeOutline() {
-      if (outline) outline.remove();
-      outline = null;
+      if (app.map) app.map.removeShape('flood-outline');
     }
 
     // Outlines can be large, so each is fetched only when its warning is opened.
-    async function drawOutline(code, covered) {
-      const map = app.getMap();
+    async function drawOutline(code) {
+      const map = app.map;
       if (!map) return;
       const where = positions && positions[code];
       try {
         const { body } = await getJson(`${API}/id/floodAreas/${encodeURIComponent(code)}/polygon`);
         if (shownId !== code || app.openKind() !== 'flood') return; // moved on while loading
-        removeOutline();
-        outline = L.geoJSON(body, { interactive: false, style: { color: '#ffffff', weight: 2, fillColor: '#ff8a1f', fillOpacity: 0.35 } }).addTo(map);
-        map.fitBounds(outline.getBounds(), {
-          maxZoom: 11, paddingTopLeft: [40, 40], paddingBottomRight: [40, covered + 40], animate: !app.calmQuery.matches
+        const all = [];
+        const walk = (part) => (typeof part[0] === 'number' ? all.push([part[1], part[0]]) : part.forEach(walk));
+        body.features.forEach((feature) => {
+          walk(feature.geometry.coordinates);
+          feature.properties = { key: code, fill: '#ff8a1f', line: '#ffffff', width: 2, dashed: false };
         });
+        map.shape('flood-outline', body, { opacity: 0.35 });
+        map.fit(all, 11);
       } catch (error) {
-        if (shownId === code && where) map.panInside(where, { paddingTopLeft: [60, 60], paddingBottomRight: [60, covered + 60] });
+        if (shownId === code && where) map.reveal(where[0], where[1], 9);
       }
     }
 
@@ -189,58 +186,62 @@
         title: (item && item.description) || 'Flood warning',
         content: oneContent(item),
         opener: listButton,
-        onShown: (covered) => { shownId = code; drawOutline(code, covered); },
+        url: { panel: 'floods' },
+        onShown: () => { shownId = code; drawOutline(code); },
         onClose: () => { shownId = null; removeOutline(); }
       });
     }
 
     /* ---------- Map ---------- */
 
+    function legend() {
+      const box = make('div');
+      box.append(make('p', 'legend-title', 'Flood warnings now'));
+      const list = make('ul');
+      Object.entries(LEVELS).forEach(([level, { short }]) => {
+        const row = make('li');
+        row.innerHTML = symbol(level); // the level is a key of LEVELS, never feed text
+        row.append(make('span', '', short));
+        list.append(row);
+      });
+      box.append(list);
+      return box;
+    }
+
     function drawMarkers() {
-      const map = app.getMap();
+      const map = app.map;
       if (!map) return;
-      if (!group) {
-        group = L.layerGroup();
-        legend = L.control({ position: 'topright' });
-        legend.onAdd = () => {
-          const box = make('div', 'legend');
-          box.append(make('p', 'legend-title', 'Flood warnings now'));
-          const list = make('ul');
-          Object.entries(LEVELS).forEach(([level, { short }]) => {
-            const row = make('li');
-            row.innerHTML = symbol(level); // the level is a key of LEVELS, never feed text
-            row.append(make('span', '', short));
-            list.append(row);
-          });
-          box.append(list);
-          return box;
-        };
-        group.addTo(map);
-        legend.addTo(map);
-        map.attributionControl.addAttribution(CREDIT);
+      if (!drawn) {
+        app.legend('floods', legend());
+        app.credit('floods', [CREDIT]);
+        drawn = true;
       }
-      group.clearLayers();
+      const items = [];
       (warnings || []).forEach((item) => {
         const where = positions && positions[item.floodAreaID];
         if (!where) return;
-        const label = `${LEVELS[item.severityLevel].name}: ${item.description || 'No description'}`;
-        const marker = L.marker(where, {
-          icon: L.divIcon({ className: 'flood-marker', html: symbol(item.severityLevel), iconSize: [28, 28] }),
-          zIndexOffset: STACK[item.severityLevel],
-          title: label
+        items.push({
+          id: `flood:${item.floodAreaID}`,
+          lat: where[0],
+          lon: where[1],
+          level: item.severityLevel,
+          code: item.floodAreaID,
+          solo: item.severityLevel === 1, // a severe warning is never hidden inside a count
+          cls: `pin-flood pin-level-${item.severityLevel}`,
+          icon: symbol(item.severityLevel),
+          label: `${LEVELS[item.severityLevel].name}: ${item.description || 'No description'}`
         });
-        marker.on('click', () => showOne(item.floodAreaID));
-        marker.on('add', () => {
-          const element = marker.getElement();
-          element.setAttribute('aria-label', label);
-          element.addEventListener('keydown', (event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            event.preventDefault();
-            event.stopPropagation();
-            showOne(item.floodAreaID);
-          });
-        });
-        group.addLayer(marker);
+      });
+      map.points('floods', items, {
+        radius: 36,
+        onPick: (item) => showOne(item.code),
+        onStack: () => showList(),
+        // A group shows the worst level inside it.
+        cluster: (members) => ({
+          cls: `cluster-flood pin-level-${Math.min(...members.map((item) => item.level))}`,
+          icon: symbol(Math.min(...members.map((item) => item.level))),
+          noun: 'flood warnings and alerts'
+        })
       });
     }
 
@@ -266,7 +267,6 @@
         if (!item) removeOutline();
         replaceBody(oneContent(item));
       }
-      app.refitMap();
     }
 
     /* ---------- Download ---------- */
@@ -310,13 +310,10 @@
       bar.hidden = true;
       if (['floods', 'flood'].includes(app.openKind())) closePanel({ returnFocus: false });
       removeOutline();
-      const map = app.getMap();
-      if (group) {
-        group.remove();
-        legend.remove();
-        map.attributionControl.removeAttribution(CREDIT);
-        group = null;
-      }
+      if (app.map) app.map.removePoints('floods');
+      app.legend('floods', null);
+      app.credit('floods', null);
+      drawn = false;
       // Old warnings must not reappear as if they were current.
       warnings = null;
       checked = null;
@@ -331,6 +328,7 @@
     });
 
     return {
+      openList: showList,
       filterChanged(layerName) {
         const wanted = layerName === 'Weather';
         if (wanted && !isOn) start();

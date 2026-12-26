@@ -86,7 +86,7 @@
       });
     }
 
-    function showSquare(ref, shape) {
+    function showSquare(ref) {
       const species = chosen();
       const count = species.counts[ref];
       const headline = make('p', 'headline');
@@ -102,8 +102,8 @@
         title: `${species.name}, square ${ref}`,
         content: [make('p', 'status is-checked', 'Recorded sightings'), headline, see, caveats(), ...credits()],
         opener: about,
-        onClose: () => shape.setStyle({ color: '#0d0d0d', weight: 0.5 }),
-        onShown: () => shape.setStyle({ color: '#ffffff', weight: 2 }).bringToFront()
+        onClose: () => { if (app.map) app.map.highlight('sightings', ''); },
+        onShown: () => { if (app.map) app.map.highlight('sightings', ref); }
       });
     }
 
@@ -111,47 +111,45 @@
 
     function undraw() {
       if (!drawn) return;
-      const map = app.getMap();
-      drawn.layer.remove();
-      L.Util.cancelAnimFrame(drawn.renderer._redrawRequest); // a queued redraw would fail once removed
-      drawn.renderer.remove(); // or its empty canvas would still swallow clicks on other layers
-      drawn.legend.remove();
-      map.attributionControl.removeAttribution(drawn.credit);
+      if (app.map) app.map.removeShape('sightings');
+      app.legend('sightings', null);
+      app.credit('sightings', null);
       drawn = null;
+    }
+
+    function legend() {
+      const box = make('div');
+      const list = make('ul');
+      const addRow = (label, className) => {
+        const row = make('li');
+        row.append(make('span', `swatch ${className}`), make('span', '', label));
+        list.append(row);
+      };
+      addRow('Recorded', 'is-recorded');
+      addRow('No records', 'is-empty');
+      box.append(make('p', 'legend-title', `${chosen().name} sightings, ${years()}`), list);
+      return box;
     }
 
     function draw() {
       undraw();
-      const map = app.getMap();
+      const map = app.map;
       if (!map) return;
-      if (!map.getPane('sightings')) map.createPane('sightings').style.zIndex = 360; // below the mask and markers
-      const renderer = L.canvas({ pane: 'sightings', padding: 0.5 });
-      const layer = L.layerGroup();
-      Object.entries(chosen().counts).forEach(([ref, count]) => {
-        const shape = L.polygon(data.squares[ref], { renderer, color: '#0d0d0d', weight: 0.5, fillColor: '#ff8a1f', fillOpacity: 0.65 });
-        shape.bindTooltip(make('span', '', `${ref}: ${number(count)} recorded`), { sticky: true, className: 'area-tip' });
-        shape.on('click', () => { shape.closeTooltip(); showSquare(ref, shape); });
-        layer.addLayer(shape);
-      });
-      const legend = L.control({ position: 'topright' });
-      legend.onAdd = () => {
-        const box = make('div', 'legend');
-        const list = make('ul');
-        const addRow = (label, className) => {
-          const row = make('li');
-          row.append(make('span', `swatch ${className}`), make('span', '', label));
-          list.append(row);
-        };
-        addRow('Recorded', 'is-recorded');
-        addRow('No records', 'is-empty');
-        box.append(make('p', 'legend-title', `${chosen().name} sightings, ${years()}`), list);
-        return box;
-      };
-      const credit = `Sightings: <a href="sources.html">NBN Atlas and data partners</a>, ${day(data.retrieved)}, CC BY-NC and open licences`;
-      layer.addTo(map);
-      legend.addTo(map);
-      map.attributionControl.addAttribution(credit);
-      drawn = { layer, renderer, legend, credit };
+      const counts = chosen().counts;
+      map.shape('sightings', {
+        type: 'FeatureCollection',
+        features: Object.keys(counts).map((ref) => {
+          const ring = data.squares[ref].map(([lat, lon]) => [lon, lat]);
+          return {
+            type: 'Feature',
+            geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+            properties: { key: ref, fill: '#ff8a1f', line: '#0d0d0d', width: 0.5, dashed: false }
+          };
+        })
+      }, { opacity: 0.65, tip: (ref) => `${ref}: ${number(counts[ref])} recorded`, onClick: showSquare });
+      app.legend('sightings', legend());
+      app.credit('sightings', ['Sightings: ', { text: 'NBN Atlas and data partners', href: 'sources.html' }, `, ${day(data.retrieved)}, CC BY-NC and open licences`]);
+      drawn = true;
     }
 
     /* ---------- Choosing a species ---------- */
@@ -162,14 +160,16 @@
       current = '';
       choice.value = '';
       about.hidden = true;
+      app.changed();
     }
 
     async function choose(key) {
       clear();
-      if (!key) { app.refitMap(); return; }
+      if (!key) return;
       app.clearShading(); // two sets of coloured shapes would be unreadable
       current = key;
       choice.value = key;
+      app.changed();
       if (!data) {
         choice.setAttribute('aria-busy', 'true');
         try {
@@ -187,15 +187,16 @@
       if (current !== key) return; // something else was chosen while loading
       draw();
       about.hidden = false;
-      app.refitMap();
       // Without a visible map (List view, or no map at all), the figures are the only way to see anything.
-      if (!app.getMap() || byId('map').classList.contains('is-hidden')) summary();
+      if (!app.map || byId('map').classList.contains('is-hidden')) summary();
     }
 
     choice.addEventListener('change', () => choose(choice.value));
     about.addEventListener('click', () => (app.openKind() === 'sightings' ? closePanel() : summary()));
 
     return {
+      current: () => current,
+      set: (key) => choose(['hedgehog', 'water-vole', 'red-squirrel', 'otter'].includes(key) ? key : ''),
       clear: () => { if (current) clear(); },
       filterChanged(layerName) {
         const wanted = layerName === 'Wildlife';
