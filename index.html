@@ -18,6 +18,7 @@
   <meta property="og:image:alt" content="Outline of the United Kingdom with the words UK Environment Map">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css"
         integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="anonymous">
   <link rel="stylesheet" href="css/styles.css">
@@ -36,7 +37,7 @@
     <p class="tagline">See what was done, what it cost and whether it worked.</p>
 
     <div class="toolbar" id="toolbar" role="search" aria-label="Find places" hidden>
-      <input type="search" id="search" aria-label="Search by place or project name" placeholder="Search places and projects…" autocomplete="off">
+      <input type="search" id="search" name="q" spellcheck="false" aria-label="Search by place or project name" placeholder="Search places and projects…" autocomplete="off">
       <div class="switch" role="group" aria-label="View">
         <button type="button" id="view-map" aria-pressed="true">Map</button>
         <button type="button" id="view-list" aria-pressed="false">List</button>
@@ -53,7 +54,7 @@
         <div class="theme" data-layers="Wildlife Land"></div>
         <div class="live" id="sightings-bar" hidden>
           <label for="species">Recorded sightings</label>
-          <select id="species">
+          <select id="species" name="species">
             <option value="">Choose a species</option>
             <option value="hedgehog">Hedgehog</option>
             <option value="water-vole">Water vole</option>
@@ -73,7 +74,7 @@
         </div>
         <div class="live" id="energy-bar" role="group" aria-label="Filter renewable energy projects" hidden>
           <label for="energy-group">Technology</label>
-          <select id="energy-group">
+          <select id="energy-group" name="group">
             <option value="">All technologies</option>
             <option value="wind">Wind</option>
             <option value="solar">Solar</option>
@@ -83,7 +84,7 @@
             <option value="other">Other</option>
           </select>
           <label for="energy-status">Status</label>
-          <select id="energy-status">
+          <select id="energy-status" name="status">
             <option value="0" selected>Operational</option>
             <option value="1">Under construction</option>
             <option value="2">Awaiting construction</option>
@@ -97,9 +98,9 @@
 
       <div class="overlays">
         <h2><label for="shading">Shade council areas</label></h2>
-        <select id="shading"><option value="">None</option></select>
+        <select id="shading" name="shade"><option value="">None</option></select>
         <button type="button" class="text-button" id="find-area" hidden>Find an area</button>
-        <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" checked> Show researched markers</label>
+        <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" name="markers" checked> Show researched markers</label>
       </div>
     </div>
 

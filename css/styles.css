@@ -10,6 +10,9 @@
 }
 
 * { box-sizing: border-box; }
+h1, h2, h3 { text-wrap: balance; }
+a, button, summary { -webkit-tap-highlight-color: rgb(255 138 31 / 0.25); }
+@media (pointer: fine) { html { overscroll-behavior: none; } }
 [hidden] { display: none !important; }
 
 body {
@@ -153,6 +156,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .live select { align-self: stretch; background: var(--ground); }
 
 .categories button { display: flex; align-items: center; gap: 0.5rem; align-self: stretch; min-height: 36px; padding: 0.2rem 0.5rem; border: 1px solid transparent; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
+.categories button:hover { background: var(--ground); }
 .categories button[aria-pressed="true"] { border-color: var(--accent); }
 .categories .symbol { width: 16px; height: 16px; }
 
@@ -192,7 +196,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 /* Map */
 
 .stage { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.stage:focus { outline: none; }
+.stage:focus:not(:focus-visible) { outline: none; }
 .view { position: relative; flex: 1; min-height: 0; }
 #map { width: 100%; height: 100%; font: inherit; }
 #map.is-hidden { visibility: hidden; }
@@ -229,6 +233,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 /* Warnings sit above other markers, severe above all. */
 .pin-level-1 { z-index: 6; }
 .pin-level-2 { z-index: 5; }
+.cluster:hover { background: #333; }
+.legend summary:hover, .figures summary:hover { text-decoration: underline; }
 .cluster.is-selected { box-shadow: 0 0 0 3px var(--ink); }
 .pin:focus-visible, .cluster:focus-visible { outline: 3px solid var(--accent); }
 .pin-energy { width: 28px; height: 28px; }
@@ -285,7 +291,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .layer-name .symbol { width: 16px; height: 16px; }
 
 .panel h2 { margin: 0.5rem 0 0; font-size: 1.5rem; line-height: 1.2; }
-.panel h2:focus { outline: none; }
+.panel h2:focus:not(:focus-visible) { outline: none; }
 /* With no layer name above it, the title sits level with the close button. */
 .panel-top:has(.layer-name:empty) + h2 { margin: -2.3rem 3rem 0.8rem 0; }
 .place { margin: 0.2rem 0 0.8rem; color: var(--ink-soft); }
@@ -438,6 +444,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     border-top: 1px solid #6a6a6a;
     border-radius: 14px 14px 0 0;
     box-shadow: 0 -6px 24px rgb(0 0 0 / 0.6);
+    scroll-padding-top: 36px; /* keeps the focused item clear of the grip */
   }
   .sidebar { height: 9.6rem; z-index: 10; background: var(--paper); padding-bottom: max(1.2rem, env(safe-area-inset-bottom)); }
   .sidebar.is-tall { height: 80%; }
@@ -465,9 +472,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
   .grip::before { content: ""; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: #a0a0a0; }
   .grip:focus-visible { outline-offset: -4px; }
 
-  .side-head, .tagline, .menu-open { display: none !important; }
-  .sidebar.is-tall .side-head { display: flex; order: -1; }
-  .sidebar.is-tall .side-head .icon-button { display: none; }
+  .tagline, .menu-open, .side-head .icon-button { display: none !important; }
+  /* The title stays for screen readers while the sheet is short. */
+  .sidebar:not(.is-tall) .side-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .toolbar > input { font-size: 1rem; flex: none; }
   select, .live select { font-size: 1rem; }
   .switch button { min-height: 36px; }

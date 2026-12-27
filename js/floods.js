@@ -82,7 +82,7 @@
     }
 
     function summary() {
-      if (!warnings) return failed ? 'Flood warnings could not load. This does not mean there are none.' : 'Loading flood warnings…';
+      if (!warnings) return failed ? 'Flood warnings could not load. This does not mean there are none. Refresh to try again.' : 'Loading flood warnings…';
       const count = warnings.length;
       const text = count
         ? `${count} flood ${count === 1 ? 'warning or alert' : 'warnings and alerts'} in England`

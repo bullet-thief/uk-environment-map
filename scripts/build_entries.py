@@ -29,7 +29,7 @@ STAGES = {'planned': 'Planned', 'under construction': 'Under construction', 'com
 COST_NOTES = {
     'Total': 'This is the total cost.',
     'Grant': 'This is a grant, not the total cost.',
-    "One funder's share": "This is one funder's share, not the total cost.",
+    "One funder's share": 'This is one funder’s share, not the total cost.',
     'Not stated': 'We have not confirmed whether this is the total cost.',
 }
 

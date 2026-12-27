@@ -32,7 +32,7 @@
   const COST_NOTES = {
     'Total': 'This is the total cost.',
     'Grant': 'This is a grant, not the total cost.',
-    "One funder's share": "This is one funder's share, not the total cost.",
+    "One funder's share": 'This is one funder’s share, not the total cost.',
     'Not stated': 'We have not confirmed whether this is the total cost.'
   };
 
@@ -540,6 +540,7 @@
         if (typeof part === 'string') { line.append(part); return; }
         const link = make('a', '', part.text);
         link.href = part.href;
+        link.translate = false; // names of organisations
         line.append(link);
       });
       return line;
@@ -605,7 +606,7 @@
         if (entry) {
           showEntry(entry);
           if (map) map.reveal(entry.lat, entry.lon, 9);
-        } else showMessage('That entry is not on the site. It may have been renamed or removed.');
+        } else showMessage('That entry is not on the site. It may have been renamed or removed. Search for it by name.');
       } else if (get('energy') && layer === 'Energy') energy.open(get('energy'));
       else if (get('area')) await shading.openArea(get('area'));
       else if (get('panel') === 'national') showNational();
