@@ -256,7 +256,8 @@ def energy(data, found):
                   f'<details class="figures"><summary>List {"the site" if len(found) == 1 else f"all {len(found)} sites"}</summary><ul class="credit-list">{items}</ul></details>']
     parts += [aware('Copied from the database and not checked by this site. It leaves out small sites, such as most rooftop solar panels, '
                     'so these numbers are not everything in the area.',
-                    'We matched sites to councils by their position. Offshore sites belong to no council, so they are not here.'),
+                    'A site waiting to be built may never be built.',
+                    'We matched sites to councils by their position. Offshore sites belong to no council, and a few sites have no usable position, so neither are here.'),
               f'<p class="panel-note">Source: {link("https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract", "Renewable Energy Planning Database")}, '
               f'{data["extract"]} extract, Department for Energy Security and Net Zero. Open Government Licence v3.0. {link("../sources.html", "More about this data")}.</p>']
     return text, ''.join(parts)

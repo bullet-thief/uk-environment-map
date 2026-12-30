@@ -13,6 +13,8 @@
   const LIKE = /^[a-z]{1,2}\d[a-z\d]?(\s*\d[a-z]{0,2})?$/i;
 
   const isPostcode = (text) => LIKE.test(text.trim());
+  // Also finds one among other words, such as "NE1 4ST Newcastle".
+  const hasPostcode = (text) => isPostcode(text) || /\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\b/i.test(text);
 
   let list = null;
   // Every council as { code, name, nation, page }, from the same file as the search box.
@@ -128,7 +130,7 @@
       const exact = found.find(({ name }) => plain(name) === plain(text));
       if (exact || found.length === 1) open(exact || found[0]);
       else if (found.length) offer(found, 'Which one?');
-      else say(`No council area matches “${text}”. A county or town may not be a council, so try your postcode.`);
+      else say(`No council area matches “${text}”. The pages cover district, borough, city and unitary councils, not county councils or towns, so try your postcode.`);
     }
 
     // Councils are offered while typing. Nothing is sent anywhere for that.
@@ -152,5 +154,5 @@
   }
 
   document.querySelectorAll('[data-find]').forEach(connect);
-  window.EnvFind = { isPostcode, councils };
+  window.EnvFind = { hasPostcode, councils };
 })();

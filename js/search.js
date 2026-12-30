@@ -250,7 +250,7 @@
         text = `${found.length.toLocaleString('en-GB')} ${found.length === 1 ? 'result' : 'results'} for “${query}”.`;
       } else if (!waiting) {
         text = trouble.size ? `Nothing found for “${query}” in what we could search.` : `Nothing matches “${query}”.`;
-        if (EnvFind.isPostcode(query)) {
+        if (EnvFind.hasPostcode(query)) {
           content.push(make('p', 'search-note', 'For a postcode, use “Find your area” above.'));
           better = query; // no other suggestions
         } else {

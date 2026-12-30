@@ -631,7 +631,7 @@
     if (sites) add('sites', 'on');
     add('category', category && slug(category));
     const words = byId('search').value.trim();
-    if (!EnvFind.isPostcode(words)) add('q', words); // a postcode never goes in the address
+    if (!EnvFind.hasPostcode(words)) add('q', words); // a postcode never goes in the address
     add('view', byId('list').hidden ? '' : 'list');
     const shade = shading.current();
     add('shade', shade || (shading.belongsTo(currentView()) ? 'none' : ''));
