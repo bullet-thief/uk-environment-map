@@ -36,8 +36,18 @@
     </div>
     <p class="tagline">How is the UK’s environment doing, and what’s being done about it, nationally and near you?</p>
 
+    <form class="find" data-find role="search" aria-label="Find your area">
+      <label for="find-area">Find your area</label>
+      <div class="find-row">
+        <input type="text" id="find-area" placeholder="Council or postcode" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="find-note">
+        <button class="solid-button">Go</button>
+      </div>
+      <p class="panel-note" id="find-note">A postcode is sent to Postcodes.io to find its council. We do not keep it.</p>
+      <div class="find-results" role="status"></div>
+    </form>
+
     <div class="toolbar" id="toolbar" hidden>
-      <div role="search">
+      <div role="search" aria-label="Search the site">
         <input type="search" id="search" name="q" spellcheck="false" aria-label="Search councils, species, topics, projects and energy sites" placeholder="Search councils, species, topics…" autocomplete="off">
       </div>
 
@@ -74,7 +84,7 @@
           </div>
           <label class="check" id="shade-choice" hidden><input type="checkbox" id="shading" name="shade"> <span id="shade-name"></span></label>
           <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" name="markers" checked> Researched projects</label>
-          <button type="button" class="text-button" id="find-area" hidden>Find a council area</button>
+          <button type="button" class="text-button" id="shading-about" hidden>About these figures</button>
         </div>
 
         <div class="live" id="energy-bar" role="group" aria-label="Filter energy sites" hidden>
@@ -124,6 +134,7 @@
     </div>
 
     <div class="side-links" id="actions" hidden>
+      <a href="areas/">All councils</a>
       <button type="button" id="open-about" aria-expanded="false" aria-controls="panel">About</button>
     </div>
   </aside>
@@ -169,6 +180,8 @@
       <li><strong>Projects:</strong> what was done, what it cost and whether it worked, plus lottery grants for nature.</li>
     </ul>
 
+    <p>Every council area has <a href="areas/">its own page</a> with everything we hold about it.</p>
+
     <h3>Where the information comes from</h3>
     <p>There are two kinds. <a href="sources.html">Official and shared datasets</a> cover whole nations. We researched the individual places and UK-wide figures by hand, and each one links to its source. You can <a href="entries/">read every researched entry as its own page</a>.</p>
     <p class="about-checked" id="about-checked"></p>
@@ -205,6 +218,7 @@
   <script src="js/sightings.js"></script>
   <script src="js/energy.js"></script>
   <script src="js/search.js"></script>
+  <script src="js/find-area.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

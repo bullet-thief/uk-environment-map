@@ -630,7 +630,8 @@
     add('section', section && section.toLowerCase());
     if (sites) add('sites', 'on');
     add('category', category && slug(category));
-    add('q', byId('search').value.trim());
+    const words = byId('search').value.trim();
+    if (!EnvFind.isPostcode(words)) add('q', words); // a postcode never goes in the address
     add('view', byId('list').hidden ? '' : 'list');
     const shade = shading.current();
     add('shade', shade || (shading.belongsTo(currentView()) ? 'none' : ''));
@@ -668,6 +669,17 @@
       : 'That entry is not on the site. It may have been renamed or removed. Search for it by name.');
   }
 
+  // Councils used to open in the side panel. Those addresses now go to the council's page.
+  async function goToArea(code, grant) {
+    try {
+      const area = (await EnvFind.councils('')).find((item) => item.code === code);
+      if (area) location.replace(area.href + (grant ? `#grant-${grant}` : ''));
+      else showMessage('That council area is not in the current figures. Use “Find your area” to look for it.');
+    } catch (error) {
+      showMessage('The council’s page could not be found. Check your connection, then refresh.');
+    }
+  }
+
   async function applyUrl() {
     const query = new URLSearchParams(location.search);
     const get = (name) => query.get(name) || '';
@@ -679,7 +691,7 @@
       const oldSites = Boolean(get('sites') || olderSites || get('energy'));
       let wantedSection = Object.keys(SECTIONS).find((key) => key.toLowerCase() === get('section').toLowerCase()) || older || null;
       if (!wantedSection && get('species')) wantedSection = 'Wildlife';
-      if (!wantedSection && (get('area') || oldSites) && !get('shade')) wantedSection = 'Climate';
+      if (!wantedSection && (get('focus') || oldSites) && !get('shade')) wantedSection = 'Climate';
       // Any section could once shade any figures. Those addresses now open the section that has them.
       const owner = shading.sectionOf(get('shade'));
       if (owner && !oldSites && !get('entry') && !get('species')) wantedSection = owner;
@@ -704,7 +716,8 @@
           if (map) map.reveal(entry.lat, entry.lon, 9);
         } else await explainMissing(get('entry'));
       } else if (get('energy') && sites) energy.open(get('energy'));
-      else if (get('area')) await shading.openArea(get('area'), get('grant'));
+      else if (get('area')) await goToArea(get('area'), get('grant'));
+      else if (get('focus')) await shading.focusOn(get('focus'));
       else if (get('panel') === 'national') showNational();
       else if (get('panel') === 'about') showAbout();
       else if (get('panel') === 'climate' && section === 'Climate') await climate.open();
@@ -745,6 +758,7 @@
       search.warm();
       makeRoom();
     });
+    ['focus', 'input'].forEach((type) => byId('find-area').addEventListener(type, makeRoom));
     document.addEventListener('click', followLink);
     byId('show-markers').addEventListener('change', () => { update(); writeUrl(); });
 
@@ -769,6 +783,7 @@
       fact,
       correctionLink,
       address,
+      slug,
       energyProjects: () => energy.all(),
       update,
       openKind: () => openPanel && openPanel.kind

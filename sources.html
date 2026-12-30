@@ -44,9 +44,10 @@
     <h2>Flood warnings</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://environment.data.gov.uk/flood-monitoring/doc/reference">Environment Agency real-time flood monitoring API</a></dd></div>
-      <div class="fact"><dt>Updated</dt><dd>Read live when you choose the Climate section, then every 15 minutes while it stays on. The page shows when it was last checked. Area positions were downloaded on 26 December 2026.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd>Read live when you choose the Climate section or open the page of a council in England, then every 15 minutes. The page shows when it was last checked. Area positions and outlines were downloaded on 30 December 2026.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>This uses Environment Agency flood and river level data from the real-time data API (Beta), provided under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
       <div class="fact"><dt>Covers</dt><dd>England only. Scotland, Wales and Northern Ireland run their own flood services.</dd></div>
+      <div class="fact"><dt>Matching to councils</dt><dd>We matched each warning area to the councils its outline touches, and to those the Environment Agency names. Outlines: <a href="https://environment.data.gov.uk/dataset/87e5d78f-d465-11e4-9343-f0def148f590">Flood Warning Areas</a> and <a href="https://environment.data.gov.uk/dataset/864c72de-d465-11e4-855f-f0def148f590">Flood Alert Areas</a>, Open Government Licence. © Environment Agency copyright and/or database right 2026. All rights reserved. © Crown copyright and database rights 2026 Ordnance Survey 100024198.</dd></div>
       <div class="fact"><dt>What is shown</dt><dd>Severe flood warnings, flood warnings and flood alerts that are in force. Warnings no longer in force are left out. This is what is happening now, not a record of past floods.</dd></div>
       <div class="fact"><dt>Be aware</dt><dd>Do not rely on this map in an emergency. Use <a href="https://check-for-flooding.service.gov.uk/">Check for flooding</a>. Each marker is the middle of a warning area, not the exact place that will flood.</dd></div>
     </dl>
@@ -77,7 +78,7 @@
       <div class="fact"><dt>Updated</dt><dd>Retrieved 26 December 2026</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Each record is shared under CC0, CC BY, CC BY-NC or the Open Government Licence. CC BY-NC records may not be used commercially, and this site does not make money. <a href="https://nbnatlas.freshdesk.com/support/solutions/articles/201000131300">NBN Atlas guide to these licences</a>.</dd></div>
       <div class="fact"><dt>What is shown</dt><dd>Hedgehog, water vole, red squirrel and otter: sightings from 2016 to 2026 that a checker accepted, in squares of 10 km. This site has grouped the individual records into a count for each square. The Isle of Man and records with no grid square are left off.</dd></div>
-      <div class="fact"><dt>Be aware</dt><dd>These are recorded sightings, not population numbers. A blank square means no records, not that the animal is absent.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>These are recorded sightings, not population numbers. A blank square means no records, not that the animal is absent. Squares cross council borders, so a council’s page counts every square that touches it.</dd></div>
     </dl>
     <div id="sighting-credits"></div>
 
@@ -98,13 +99,21 @@
       <div class="fact"><dt>Updated</dt><dd>October 2026 extract, downloaded 26 December 2026. Published quarterly.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Open Government Licence v3.0.</dd></div>
       <div class="fact"><dt>What is shown</dt><dd>Projects in all four nations that are operational, under construction or awaiting construction. The database also lists batteries, other storage, waste incinerators and hydrogen sites. We keep those in separate groups and leave them out of the renewable ones. The address and postcode fields are left out, although some site names mention a street. Positions are rounded to about 1 km, names that look like a home are withheld, and operators are shown only when they look like an organisation.</dd></div>
-      <div class="fact"><dt>Be aware</dt><dd>The database covers electricity projects over 150 kW, so its sites do not add up to a UK total. This site has not checked the entries. A project awaiting construction may never be built.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>The database covers electricity projects over 150 kW, so its sites do not add up to a UK total. This site has not checked the entries. On council pages, sites are matched by position, and offshore sites belong to no council. A project awaiting construction may never be built.</dd></div>
     </dl>
 
     <h2>Council area borders</h2>
     <dl class="facts">
-      <div class="fact"><dt>Source</dt><dd><a href="https://geoportal.statistics.gov.uk/">Local Authority Districts, May 2026</a>, simplified so the map loads quickly. Borders are approximate when you zoom in.</dd></div>
+      <div class="fact"><dt>Source</dt><dd><a href="https://geoportal.statistics.gov.uk/">Local Authority Districts, May 2026</a>, simplified so the map loads quickly. Borders are approximate when you zoom in. We used a more detailed version to work out which council things are in.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Source: Office for National Statistics licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.</dd></div>
+    </dl>
+
+    <h2>Postcode search</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Source</dt><dd><a href="https://postcodes.io">Postcodes.io</a>, a free lookup service that uses official postcode data</dd></div>
+      <div class="fact"><dt>Your postcode</dt><dd>It is sent to Postcodes.io only when you press Go, to find your council. This site does not keep it or put it in the page address. If the lookup fails, you can still search by council name.</dd></div>
+      <div class="fact"><dt>Licence</dt><dd><a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. Contains OS data © Crown copyright and database right 2025. Contains Royal Mail data © Royal Mail copyright and database right 2025. Contains National Statistics data © Crown copyright and database right 2025. Contains NRS data © Crown copyright and database right 2025. Northern Ireland postcodes are free for non-commercial use only, and this site does not make money.</dd></div>
+      <div class="fact"><dt>Be aware</dt><dd>Each postcode is given one council. A postcode that crosses a border could show the neighbouring one.</dd></div>
     </dl>
 
     <h2>Background map and UK outline</h2>

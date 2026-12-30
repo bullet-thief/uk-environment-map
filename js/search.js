@@ -132,11 +132,11 @@
           if (!response.ok) throw new Error(`the server answered ${response.status}`);
           return response.json();
         }).then((file) => {
-          const areas = new Map(file.areas.map(([code, name, nation]) => [code, { name, nation }]));
+          const areas = new Map(file.areas.map(([code, name, , page]) => [code, { name, page }]));
           named = [
-            ...file.areas.map(([code, name, nation]) => item(['Council areas', name, nation, `${nation} ${OTHER_NAMES[code] || ''}`, { section: 'climate', area: code }])),
+            ...file.areas.map(([code, name, nation, page]) => item(['Council areas', name, `${nation}. Opens its page`, `${nation} ${OTHER_NAMES[code] || ''}`, { page: `areas/${page}.html` }])),
             ...file.grants.map(([ref, title, code]) => item(['Lottery grants', title, areas.get(code).name, `${areas.get(code).name} lottery grant`,
-              { section: 'projects', area: code, grant: ref }]))
+              { page: `areas/${areas.get(code).page}.html#grant-${ref}` }]))
           ];
         }).catch(() => { loadingNames = null; trouble.add('Council areas and grants could not be searched.'); });
       }
@@ -200,8 +200,8 @@
       found.slice(0, shown).forEach(({ title, note, url }) => {
         const row = make('li');
         const link = make('a', '', '');
-        link.href = app.address(url);
-        link.dataset.go = 'result';
+        link.href = url.page || app.address(url);
+        if (!url.page) link.dataset.go = 'result'; // other pages open as ordinary links
         link.append(make('span', 'result-title', title), make('span', 'result-note', note));
         row.append(link);
         list.append(row);
@@ -250,8 +250,9 @@
         text = `${found.length.toLocaleString('en-GB')} ${found.length === 1 ? 'result' : 'results'} for “${query}”.`;
       } else if (!waiting) {
         text = trouble.size ? `Nothing found for “${query}” in what we could search.` : `Nothing matches “${query}”.`;
-        if (/^[a-z]{1,2}\d[a-z\d]?( ?\d[a-z]{2})?$/i.test(query)) {
-          content.push(make('p', 'search-note', 'We cannot search by postcode yet. Try the name of your council.'));
+        if (EnvFind.isPostcode(query)) {
+          content.push(make('p', 'search-note', 'For a postcode, use “Find your area” above.'));
+          better = query; // no other suggestions
         } else {
           better = spelling(words);
           if (better) {
@@ -301,5 +302,8 @@
     return { run, setData, warm: loadNames };
   }
 
-  window.EnvSearch = { connect, prepareAll, wordsOf, matches };
+  // Used by the "Find your area" box.
+  const areaText = (code, name) => prepareAll(`${name} ${OTHER_NAMES[code] || ''}`);
+
+  window.EnvSearch = { connect, areaText, prepareAll, wordsOf, matches };
 })();

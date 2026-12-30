@@ -48,9 +48,7 @@ def entries():
               for row in read('land_news')]
     used = {}
     for row in found:
-        plain = unicodedata.normalize('NFD', row['name'])
-        plain = ''.join(c for c in plain if not '\u0300' <= c <= '\u036f').lower()
-        base = re.sub(r'[^a-z0-9]+', '-', plain).strip('-')
+        base = slug(row['name'])
         used[base] = used.get(base, 0) + 1
         row['slug'] = f'{base}-{used[base]}' if used[base] > 1 else base
         row['sources'] = [s for s in re.split(r'\s+\|\s+', row['source']) if s]
@@ -112,6 +110,12 @@ def facts(row):
             fact('Response', row['response']),
         ]
     return [cost(), fact('Result', row['result'])]
+
+
+def slug(name):
+    """The same as `slug` in js/app.js."""
+    plain = ''.join(c for c in unicodedata.normalize('NFD', name) if not '\u0300' <= c <= '\u036f').lower()
+    return re.sub(r'[^a-z0-9]+', '-', plain).strip('-')
 
 
 def page(path, title, description, body, listed=True):
@@ -198,11 +202,19 @@ def main():
     for item in removed:
         (OUT / f'{item["slug"]}.html').write_text(removed_page(item), encoding='utf-8')
     (OUT / 'index.html').write_text(index_page(rows), encoding='utf-8')
-    paths = ['', 'sources.html', 'corrections.html', 'entries/'] + [f'entries/{r["slug"]}.html' for r in rows]
+    write_sitemap()
+    print(f'{len(rows)} entry pages and {len(removed)} "no longer here" pages written')
+
+
+def write_sitemap():
+    """Lists every page there is now, except those hidden from search engines."""
+    paths = ['', 'sources.html', 'corrections.html']
+    for folder in ('entries', 'areas'):
+        pages = sorted(path for path in (ROOT / folder).glob('*.html') if 'content="noindex"' not in path.read_text('utf-8')[:1500])
+        paths += [f'{folder}/' if path.name == 'index.html' else f'{folder}/{path.name}' for path in pages]
     (ROOT / 'sitemap.xml').write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + ''.join(f'  <url><loc>{SITE}{p}</loc></url>\n' for p in paths) + '</urlset>\n', encoding='utf-8')
-    print(f'{len(rows)} entry pages and {len(removed)} "no longer here" pages written')
 
 
 if __name__ == '__main__':

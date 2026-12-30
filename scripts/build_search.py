@@ -6,6 +6,7 @@ Run it after build_areas.py, build_emissions.py or build_grants.py:
 """
 import json
 
+from build_entries import slug
 from common import PROCESSED, write
 
 
@@ -15,7 +16,7 @@ def main():
     if set(areas) != set(grants):
         raise SystemExit('The emissions and grants files cover different councils. Rebuild both.')
     write('search.json', {
-        'areas': [[code, area['name'], area['nation']] for code, area in areas.items()],
+        'areas': [[code, area['name'], area['nation'], slug(area['name'])] for code, area in areas.items()],
         'grants': [[grant['ref'], grant['title'], code] for code, area in grants.items() for grant in area['grants']],
     })
     print(len(areas), 'areas')

@@ -1,4 +1,4 @@
-/* Official statistics shown by shading council areas: legend, area finder and chart.
+/* Official statistics shown by shading council areas, with a key. Choosing an area opens its page.
    One dataset shows at a time, and nothing downloads until it is first chosen. */
 (function () {
   'use strict';
@@ -56,7 +56,7 @@
       legend: () => 'Nature grants, April 2013 to September 2026',
       publisher: 'The National Lottery Heritage Fund',
       credit: ['Grants: ', 'National Lottery Heritage Fund'],
-      intro: () => 'Nature and environment projects that the National Lottery Heritage Fund gave £10,000 or more to, from April 2013 to September 2026. Choose an area to see them.',
+      intro: () => 'Nature and environment projects that the National Lottery Heritage Fund gave £10,000 or more to, from April 2013 to September 2026.',
       warnings: [
         'A grant is not the total cost of a project, or proof that it worked. Amounts are the National Lottery share only, and some larger projects show only their first, development grant.',
         'These grants were picked out by rules about their category and wording, so some nature projects are missed and some entries are only partly about nature.',
@@ -86,7 +86,7 @@
     const { make, showPanel, closePanel } = app;
     const choice = byId('shading'); // a checkbox for the section's own dataset
     const holder = byId('shade-choice');
-    const finder = byId('find-area');
+    const about = byId('shading-about');
 
     let own = ''; // the dataset the open section has, or ''
     let current = ''; // a key of DATASETS, or '' for none
@@ -145,7 +145,7 @@
           geometry: feature.geometry,
           properties: { key: feature.properties.code, ...style(figures.areas[feature.properties.code], steps) }
         }))
-      }, { tip: words, onClick: (code) => showArea(code) });
+      }, { tip: words, onClick: openPage });
       app.legend('shading', buildLegend(current, figures));
       app.credit('shading', [credit[0], { text: credit[1], href: 'sources.html' }, `, ${published(figures.published)}, OGL v3. Area borders: ONS 2026`]);
     }
@@ -171,129 +171,6 @@
       if (areas.some(({ basis }) => PARTIAL[basis])) addRow('Counted differently', 'is-partial');
       if (areas.some(({ values }) => !isKnown(last(values)))) addRow(isList ? 'None matched' : NO_DATA, 'is-empty');
       box.append(make('p', 'legend-title', title(last(figures.years))), list);
-      return box;
-    }
-
-    /* ---------- Chart ---------- */
-
-    function chart(area) {
-      const { years, average } = info();
-      const { values } = area;
-      const { measure, averageName } = dataset();
-      const width = 332;
-      const height = 170;
-      const plot = { left: 30, right: width - 10, top: 10, bottom: height - 24 };
-      const known = [...values, ...average].filter(isKnown);
-      const low = Math.min(0, ...known);
-      const high = Math.max(...known);
-      const rough = (high - low) / 4;
-      const power = 10 ** Math.floor(Math.log10(rough));
-      const step = [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough);
-      const bottom = Math.floor(low / step) * step;
-      const top = Math.ceil(high / step) * step;
-      const x = (index) => plot.left + (index / (years.length - 1)) * (plot.right - plot.left);
-      const y = (value) => plot.bottom - ((value - bottom) / (top - bottom)) * (plot.bottom - plot.top);
-
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      const draw = (tag, attributes, text) => {
-        const node = document.createElementNS(svg.namespaceURI, tag);
-        Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
-        if (text !== undefined) node.textContent = text;
-        svg.append(node);
-        return node;
-      };
-      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-      svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label', `Line chart for ${area.name}. ${measure}, ${years[0]} to ${last(years)}. The same figures are in the table below.`);
-
-      for (let i = 0; i <= Math.round((top - bottom) / step); i += 1) {
-        const value = bottom + i * step;
-        draw('line', { class: 'grid', x1: plot.left, x2: plot.right, y1: y(value), y2: y(value) });
-        draw('text', { x: plot.left - 6, y: y(value) + 4, 'text-anchor': 'end' }, String(Number(value.toFixed(2))));
-      }
-      [0, Math.floor((years.length - 1) / 2), years.length - 1].forEach((index, position) => {
-        draw('text', { x: x(index), y: height - 6, 'text-anchor': ['start', 'middle', 'end'][position] }, years[index]);
-      });
-
-      const line = (points, className) => {
-        let path = '';
-        points.forEach((value, index) => {
-          if (!isKnown(value)) return; // a gap stays a gap
-          path += `${index && isKnown(points[index - 1]) ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`;
-        });
-        draw('path', { class: className, d: path });
-      };
-      line(average, 'line-average');
-      line(values, 'line-area');
-      const guide = draw('line', { class: 'guide', y1: plot.top, y2: plot.bottom });
-      const dots = [draw('circle', { class: 'dot-average', r: 4 }), draw('circle', { class: 'dot-area', r: 5 })];
-
-      // Doubles as the legend. Hovering or touching the chart changes the year.
-      const key = make('p', 'chart-key');
-      const year = make('strong');
-      const keyFor = (className) => {
-        const item = make('span', `key ${className}`);
-        key.append(item);
-        return item;
-      };
-      key.append(year);
-      const areaKey = keyFor('key-area');
-      const averageKey = keyFor('key-average');
-
-      function select(index) {
-        year.textContent = years[index];
-        areaKey.textContent = `${area.name} ${show(values[index])}`;
-        averageKey.textContent = `${averageName} ${show(average[index])}`;
-        guide.setAttribute('x1', x(index));
-        guide.setAttribute('x2', x(index));
-        [average[index], values[index]].forEach((value, i) => {
-          dots[i].style.display = isKnown(value) ? '' : 'none';
-          if (!isKnown(value)) return;
-          dots[i].setAttribute('cx', x(index));
-          dots[i].setAttribute('cy', y(value));
-        });
-      }
-      const follow = (event) => {
-        const box = svg.getBoundingClientRect();
-        const across = ((event.clientX - box.left) / box.width) * width;
-        const index = Math.round(((across - plot.left) / (plot.right - plot.left)) * (years.length - 1));
-        select(Math.max(0, Math.min(years.length - 1, index)));
-      };
-      svg.addEventListener('pointermove', follow);
-      svg.addEventListener('pointerdown', follow);
-      svg.addEventListener('pointerleave', () => select(years.length - 1));
-      select(years.length - 1);
-
-      const figure = make('figure', 'chart');
-      figure.append(make('figcaption', '', `${measure}, ${years[0]} to ${last(years)}`), key, svg);
-      return figure;
-    }
-
-    function table(area) {
-      const { years, average } = info();
-      const { measure, averageName } = dataset();
-      const box = make('details', 'figures');
-      box.append(make('summary', '', 'Show these figures as a table'));
-      const grid = make('table');
-      grid.append(make('caption', 'visually-hidden', `${measure} in ${area.name}`));
-      const addRow = (parent, cells, heading) => {
-        const row = make('tr');
-        cells.forEach((text, index) => {
-          const cell = make(heading || !index ? 'th' : 'td', '', text);
-          if (heading || !index) cell.scope = heading ? 'col' : 'row';
-          row.append(cell);
-        });
-        parent.append(row);
-      };
-      const head = make('thead');
-      const body = make('tbody');
-      addRow(head, ['Year', area.name, averageName], true);
-      years.forEach((year, index) => addRow(body, [year, show(area.values[index]), show(average[index])]));
-      grid.append(head, body);
-      box.append(grid);
-      if (!area.values.every(isKnown)) {
-        box.append(make('p', 'panel-note', '“No data” means there was no usable figure that year, or the council did not exist yet.'));
-      }
       return box;
     }
 
@@ -326,132 +203,22 @@
       return box;
     }
 
-    function grantItem(grant) {
-      const item = make('li');
-      item.dataset.ref = grant.ref;
-      item.append(make('h3', '', grant.title),
-        make('p', 'grant-money', `Grant: £${grant.amount.toLocaleString('en-GB')}`),
-        make('p', 'grant-detail', `Awarded ${day(grant.date)} to ${grant.to}. ${grant.programme}. Reference ${grant.ref}.`));
-      if (grant.description) {
-        const more = make('details', 'figures');
-        more.append(make('summary', '', 'What it was for'), make('p', 'grant-text', grant.description));
-        item.append(more);
-      }
-      return item;
-    }
-
-    function grantContent(area) {
-      const headline = make('p', 'headline');
-      headline.append(make('strong', '', String(area.grants.length)),
-        ` nature ${area.grants.length === 1 ? 'grant' : 'grants'} matched`);
-      const content = [make('p', 'place', area.nation), make('p', 'status is-checked', 'National Lottery open data'), headline,
-        make('p', 'change', 'A grant is not the total cost of a project, or proof that it worked.')];
-      if (area.grants.length) {
-        const list = make('ul', 'grants');
-        list.append(...area.grants.map(grantItem));
-        content.push(make('p', 'panel-note', 'Newest first. The data does not record what any project achieved.'), list);
-      } else {
-        content.push(make('p', 'change', 'No grants here matched the rules. That does not mean nothing has been done.'));
-      }
-      content.push(warning());
-      return content;
-    }
-
-    function figureContent(area) {
-      const { years } = info();
-      const first = area.values[0];
-      const latest = last(area.values);
-      const isCovered = !dataset().nation || dataset().nation === area.nation;
-
-      const headline = make('p', 'headline');
-      headline.append(make('strong', '', show(latest)));
-      if (isKnown(latest)) headline.append(` ${dataset().headline(latestYear())}`);
-      const content = [make('p', 'place', area.nation), make('p', 'status is-checked', 'Official statistics'), headline];
-
-      if (isKnown(area.count)) {
-        content.push(make('p', 'change', `${area.count.toLocaleString('en-GB')} incidents in total.`));
-      }
-      if (PARTIAL[area.basis]) content.push(make('p', 'partial', PARTIAL[area.basis]));
-      if (area.steady === false) {
-        content.push(make('p', 'change', 'The way this council counts has changed since the first year shown, so its years may not compare.'));
-      } else if (isKnown(first) && isKnown(latest) && first > 0) {
-        const change = Math.round(((latest - first) / first) * 100);
-        const words = change ? `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% since` : 'About the same as in';
-        content.push(make('p', 'change', `${words} ${years[0]}, when it was ${show(first)}.`));
-      }
-      if (!isCovered) content.push(make('p', 'change', `These figures cover ${dataset().nation} only.`));
-      if (area.values.some(isKnown)) content.push(chart(area), table(area));
-      if (isCovered) content.push(warning());
-      return content;
-    }
-
-    function showArea(code, { zoom = false, grant = '' } = {}) {
-      const area = info().areas[code];
-      const content = dataset().list ? grantContent(area) : figureContent(area);
-      const another = make('button', 'text-button', 'Find another area');
-      another.type = 'button';
-      another.addEventListener('click', showFinder);
-      content.push(sourceNote(), another);
-
+    function showAbout() {
       showPanel({
-        kind: 'area',
-        title: area.name,
-        content,
-        opener: finder,
-        url: { area: code, grant },
-        onClose: () => { if (app.map) app.map.highlight('shading', ''); },
-        onShown: () => {
-          const item = grant && byId('panel-body').querySelector(`[data-ref="${CSS.escape(grant)}"]`);
-          if (item) {
-            item.classList.add('is-found');
-            const more = item.querySelector('details');
-            if (more) more.open = true;
-            item.scrollIntoView({ block: 'center' });
-          }
-          const map = app.map;
-          if (!map) return;
-          map.highlight('shading', code);
-          const all = pointsOf(code);
-          if (zoom) map.fit(all, 9);
-          else map.reveal(all.reduce((sum, point) => sum + point[0], 0) / all.length, all.reduce((sum, point) => sum + point[1], 0) / all.length);
-        }
-      });
-    }
-
-    function showFinder() {
-      const form = make('form', 'finder');
-      const label = make('label', '', 'Council area');
-      const select = make('select');
-      select.id = 'area-choice';
-      label.htmlFor = select.id;
-      const nations = new Map();
-      Object.entries(info().areas).forEach(([code, { name, nation }]) => {
-        if (dataset().nation && nation !== dataset().nation) return;
-        if (!nations.has(nation)) nations.set(nation, make('optgroup'));
-        nations.get(nation).label = nation;
-        const option = make('option', '', name);
-        option.value = code;
-        nations.get(nation).append(option);
-      });
-      const prompt = make('option', '', 'Choose an area');
-      prompt.value = '';
-      select.append(prompt, ...nations.values());
-      select.required = true;
-      const button = make('button', 'solid-button', 'Show area');
-      form.append(label, select, button);
-      form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        if (select.value) showArea(select.value, { zoom: true });
-      });
-      showPanel({
-        kind: 'finder',
+        kind: 'dataset',
         title: dataset().title,
         content: [
           make('p', 'panel-intro', dataset().list ? dataset().intro() : dataset().intro(latestYear(), show(last(info().average)))),
-          form, warning(), sourceNote()
+          make('p', '', 'Choose an area on the map, or use “Find your area”, to open its page.'),
+          warning(), sourceNote()
         ],
-        opener: finder
+        opener: about
       });
+    }
+
+    // Each council has its own page, made by scripts/build_area_pages.py.
+    function openPage(code) {
+      location.href = `areas/${app.slug(info().areas[code].name)}.html`;
     }
 
     /* ---------- Choosing a dataset ---------- */
@@ -474,11 +241,11 @@
     }
 
     function hide() {
-      if (['area', 'finder'].includes(app.openKind())) closePanel({ returnFocus: false });
+      if (app.openKind() === 'dataset') closePanel({ returnFocus: false });
       if (app.map) app.map.removeShape('shading');
       app.legend('shading', null);
       app.credit('shading', null);
-      finder.hidden = true;
+      about.hidden = true;
       current = '';
     }
 
@@ -502,12 +269,12 @@
       // Something else may have been chosen while this was loading.
       if (key && current === key) {
         draw();
-        finder.hidden = false;
+        about.hidden = false;
       }
     }
 
     choice.addEventListener('change', () => choose(choice.checked ? own : ''));
-    finder.addEventListener('click', () => (app.openKind() === 'finder' ? closePanel() : showFinder()));
+    about.addEventListener('click', () => (app.openKind() === 'dataset' ? closePanel() : showAbout()));
 
     // The dataset each section opens with. Changing section always brings up its own.
     const BELONGS = { Pollution: 'flytipping', Climate: 'emissions', Projects: 'grants' };
@@ -522,18 +289,19 @@
       if (current) choose('');
     }
 
-    async function openArea(code, grant) {
+    // Zooms to one council and outlines it.
+    async function focusOn(code) {
       if (current && !loaded[current]) await load(current);
-      if (current && Object.hasOwn(info().areas, code)) {
-        draw();
-        showArea(code, { zoom: true, grant });
-      }
+      if (!app.map || !current || !Object.hasOwn(info().areas, code)) return;
+      draw();
+      app.map.highlight('shading', code);
+      app.map.fit(pointsOf(code), 9);
     }
 
     return {
       viewChanged,
       clear,
-      openArea,
+      focusOn,
       current: () => current,
       set: (isOn) => choose(isOn ? own : ''),
       sectionOf: (key) => Object.keys(BELONGS).find((name) => BELONGS[name] === key) || null,

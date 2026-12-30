@@ -337,5 +337,6 @@
     };
   }
 
-  window.EnvFloods = { connect };
+  // js/area.js uses the rest on the council pages.
+  window.EnvFloods = { connect, API, OFFICIAL, EVERY, LEVELS, clock };
 })();

@@ -54,7 +54,7 @@ body {
 button, input, select { font: inherit; color: var(--ink); }
 button { touch-action: manipulation; }
 
-.solid-button, .side-links button, .switch button, .menu-open {
+.solid-button, .side-links button, .side-links a, .switch button, .menu-open {
   min-height: 40px;
   padding: 0.3rem 0.8rem;
   border: 1px solid #767676;
@@ -160,6 +160,17 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .live .switch { align-self: stretch; }
 .live .switch button { min-height: 36px; padding: 0.2rem 0.4rem; font-size: 0.85rem; background: var(--ground); }
 
+/* Find your area */
+.find { margin: 0 0 0.8rem; padding: 0.6rem 0.7rem 0.7rem; border: 1px solid var(--accent); border-radius: 6px; font-size: 0.92rem; }
+.find label { font-size: 1.05rem; font-weight: 600; }
+.find-row { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
+.find-row input { flex: 1; min-width: 0; min-height: 40px; padding: 0.3rem 0.6rem; border: 1px solid #7a7a7a; border-radius: 6px; background: var(--paper); }
+.find-row .solid-button { margin: 0; }
+.find-results p { margin: 0.5rem 0 0; }
+.find-results ul { margin: 0.2rem 0 0; padding: 0; list-style: none; }
+.find-results li a { display: flex; align-items: center; min-height: 40px; border-top: 1px solid var(--line); color: var(--ink); }
+.find-results a { color: var(--accent); }
+
 /* Search results */
 [role="search"] input { width: 100%; }
 #search-status { margin: 0; color: var(--ink-soft); }
@@ -175,7 +186,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .result-group li a:hover .result-title { text-decoration: underline; }
 .result-note { color: var(--ink-soft); font-size: 0.85rem; }
 .result-more { display: inline-block; padding: 0.4rem 0.6rem; color: var(--accent); }
-.grants li.is-found { margin: 0 -0.6rem; padding: 0.7rem 0.6rem; border: 2px solid var(--accent); border-radius: 6px; }
 
 /* Controls that belong to the chosen section */
 .live { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; margin: 0; padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--paper); }
@@ -194,6 +204,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: 0.5rem; min-height: 32px; }
 .side-links { display: flex; gap: 0.5rem; margin-top: auto; padding-top: 1rem; }
 .side-links button { flex: 1; }
+.side-links a { display: grid; place-items: center; flex: 1; color: inherit; text-decoration: none; }
 
 /* Layer symbols */
 
@@ -409,8 +420,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .be-aware { margin-top: 1.1rem; }
 .be-aware h3 { margin: 0; font-size: 1rem; }
 .be-aware p { margin: 0.4rem 0 0; }
-.finder { display: grid; gap: 0.4rem; margin-top: 1rem; }
-.finder select { min-height: 44px; padding: 0.3rem 0.6rem; border: 1px solid #7a7a7a; border-radius: 6px; color: var(--ink); background: var(--ground); font: inherit; }
 .solid-button { justify-self: start; margin-top: 0.2rem; }
 
 /* Cards, used in the list and the UK-wide panel */
@@ -457,7 +466,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 
 /* Bottom sheets. Must match sheetQuery in app.js. */
 @media (max-width: 720px) and (min-height: 501px) {
-  body { flex-direction: column; --sheet: 10.8rem; }
+  body { flex-direction: column; --sheet: 16.6rem; }
   body.has-panel { --sheet: 52%; }
   /* The map stops where the sheet starts, so nothing on it is ever covered. */
   .stage { flex: none; height: calc(100% - var(--sheet)); }
@@ -473,7 +482,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     box-shadow: 0 -6px 24px rgb(0 0 0 / 0.6);
     scroll-padding-top: 36px; /* keeps the focused item clear of the grip */
   }
-  .sidebar { height: 10.8rem; z-index: 10; background: var(--paper); padding-bottom: max(1.2rem, env(safe-area-inset-bottom)); }
+  .sidebar { height: 16.6rem; z-index: 10; background: var(--paper); padding-bottom: max(1.2rem, env(safe-area-inset-bottom)); }
   .sidebar.is-tall { height: 80%; }
   .no-sidebar .sidebar { display: flex; }
   .has-panel .sidebar { display: none; }
@@ -500,6 +509,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
   .grip:focus-visible { outline-offset: -4px; }
 
   .tagline, .menu-open, .side-head .icon-button { display: none !important; }
+  .find { flex: none; margin-bottom: 0.5rem; padding: 0.35rem 0.6rem 0.5rem; }
+  .sidebar:not(.is-tall) .find .panel-note { position: absolute; clip-path: inset(50%); }
+  .find-row input { font-size: 1rem; }
   /* The title stays for screen readers while the sheet is short. */
   .sidebar:not(.is-tall) .side-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   [role="search"] input { font-size: 1rem; }
@@ -532,5 +544,23 @@ input[type="checkbox"] { accent-color: var(--accent); }
 
 .panel a { color: var(--accent); }
 .page details h3 { font-size: 1rem; }
+
+/* A council's page */
+.page section { margin-top: 2.2rem; }
+.page section > h2:first-child { margin-top: 0; }
+.page .summary { font-size: 1.1rem; }
+.page .chart svg { max-width: 40rem; }
+.page .chart text { font-size: 13px; }
+.page .solid-button { margin-top: 0.6rem; }
+.page .find { max-width: 28rem; }
+.page .find .solid-button { margin: 0; }
+.table-wide { overflow-x: auto; }
+.table-wide th, .table-wide td { padding-inline: 0.25rem; }
+.table-wide .group { padding-top: 0.7rem; color: var(--ink-soft); }
+.table-wide thead th { vertical-align: bottom; }
+.credit-list li { margin-top: 0.3rem; }
+.area-list { columns: 14rem; padding: 0; list-style: none; }
+.area-list a { display: inline-block; padding: 0.3rem 0; }
+.grants li:target { margin: 0 -0.6rem; padding: 0.7rem 0.6rem; border: 2px solid var(--accent); border-radius: 6px; }
 
 .swatch.is-recorded { background: var(--accent); }

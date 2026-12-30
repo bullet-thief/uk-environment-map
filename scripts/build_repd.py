@@ -17,6 +17,7 @@ from datetime import date
 
 from build_sightings import GB, to_wgs84
 from common import download, govuk_page, write
+from councils import Councils
 
 PAGE = 'government/publications/renewable-energy-planning-database-quarterly-extract'
 STATUSES = ['Operational', 'Under Construction', 'Awaiting Construction']
@@ -61,6 +62,7 @@ def latest(fresh):
 def main():
     url, path, published, extract = latest('--fresh' in sys.argv)
     projects, counts = [], Counter()
+    councils = Councils()
     with open(path, encoding='cp1252', newline='') as file:
         for row in csv.DictReader(file):
             status = row['Development Status (short)'].strip()
@@ -87,16 +89,23 @@ def main():
             counts['operator withheld'] += operator is None
             counts[STATUSES.index(status)] += 1
             counts['unplaced'] += not placed
+            # From the exact position, because the published one is rounded.
+            council = councils.near(lat, lon) if placed else None
+            if placed and not council:
+                counts[f'outside every council, {"offshore" if "Offshore" in technology or "Tidal" in technology else "other"}'] += 1
+            if council and nation and {'E': 'England', 'S': 'Scotland', 'W': 'Wales', 'N': 'Northern Ireland'}[council[0]] != nation:
+                counts['council in another nation'] += 1
+                council = None  # the position and the record disagree
             projects.append([name, technology, STATUSES.index(status), megawatts, operator,
                              round(lat, 2) if placed else None, round(lon, 2) if placed else None,
-                             row['Ref ID'].strip(), iso(row['Record Last Updated (dd/mm/yyyy)']), area, nation])
+                             row['Ref ID'].strip(), iso(row['Record Last Updated (dd/mm/yyyy)']), area, nation, council])
             if not placed:
                 print('no position:', name, row['X-coordinate'], row['Y-coordinate'])
     print(len(projects), 'projects;', dict(counts))
     write('repd.json', {
-        'extract': extract, 'published': published, 'retrieved': date.today().isoformat(),
+        'extract': extract, 'published': published, 'retrieved': date.fromtimestamp(path.stat().st_mtime).isoformat(),
         'file': url, 'statuses': ['Operational', 'Under construction', 'Awaiting construction'],
-        'columns': ['name', 'technology', 'status', 'mw', 'operator', 'lat', 'lon', 'ref', 'updated', 'area', 'nation'],
+        'columns': ['name', 'technology', 'status', 'mw', 'operator', 'lat', 'lon', 'ref', 'updated', 'area', 'nation', 'council'],
         'projects': projects
     })
 
