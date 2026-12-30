@@ -66,6 +66,7 @@
   let sightings = null; // species squares, from sightings.js
   let energy = null; // energy sites, from energy.js
   let renewables = null; // the UK trend, from renewables.js
+  let search = null; // the search box, from search.js
   let data = { places: [], national: [] };
   let section = null; // a key of SECTIONS, or null for all
   let sites = false; // Climate only: showing energy sites instead of emissions and floods
@@ -275,7 +276,6 @@
     if (label) fillLabel(byId('panel-layer'), label);
     byId('panel-title').textContent = title;
     byId('panel-body').replaceChildren(...content);
-    byId('open-national').setAttribute('aria-expanded', String(kind === 'national'));
     byId('open-about').setAttribute('aria-expanded', String(kind === 'about'));
 
     panel.hidden = false;
@@ -293,7 +293,7 @@
     }
     if (onShown) requestAnimationFrame(() => requestAnimationFrame(onShown));
     byId('panel-title').focus({ preventScroll: true });
-    writeUrl(true);
+    writeUrl(Boolean(url));
   }
 
   function closePanel({ returnFocus = true } = {}) {
@@ -303,7 +303,6 @@
     openPanel = null;
     panel.hidden = true;
     document.body.classList.remove('has-panel');
-    byId('open-national').setAttribute('aria-expanded', 'false');
     byId('open-about').setAttribute('aria-expanded', 'false');
     if (hidSidebar) { hidSidebar = false; setSidebar(true); }
     if (map) {
@@ -311,7 +310,7 @@
       if (wasHome) requestAnimationFrame(() => requestAnimationFrame(() => map.home()));
     }
     writeUrl();
-    const target = (id && map && map.elementFor(id)) || (opener && opener.isConnected ? opener : byId('search'));
+    const target = (id && map && map.elementFor(id)) || (opener && opener !== document.body && opener.isConnected ? opener : byId(isSheet() ? 'sheet-grip' : 'search'));
     if (returnFocus) target.focus({ preventScroll: true });
   }
 
@@ -348,7 +347,6 @@
       kind: 'national',
       title: 'UK-wide figures',
       content: nationalContent(),
-      opener: byId('open-national'),
       url: { panel: 'national' }
     });
   }
@@ -369,44 +367,24 @@
     else show();
   }
 
-  /* ---------- Filters, search and list ---------- */
+  /* ---------- Filters and list ---------- */
 
   // Ignores capitals and accents.
   const simplify = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  const searchWords = () => simplify(byId('search').value).split(/\s+/).filter(Boolean);
-  function matching(entries) {
-    const words = searchWords();
-    return entries.filter((entry) => {
-      const text = simplify(`${entry.name} ${entry.place || ''}`);
-      return (!section || entry.section === section)
-        && (!category || entry.category === category) && words.every((word) => text.includes(word));
-    });
-  }
+  const matching = (entries) => entries.filter((entry) => (!section || entry.section === section)
+    && (!category || entry.category === category));
   const matchingPlaces = () => matching(data.places);
 
   function describeResults(count) {
-    const action = byId('results-action');
     const isEmpty = section && !data.places.some((entry) => entry.section === section);
-    const isFiltered = Boolean(section || category || byId('search').value.trim());
-    let text = `${count} of ${data.places.length} researched places`;
-    action.hidden = true;
-
+    let text = section ? `${count} of ${data.places.length} researched places` : `All ${data.places.length} researched places`;
+    byId('results-action').hidden = !section;
     if (isEmpty) {
-      text = `No single places are listed under ${section}. ${byId('list').hidden ? SECTIONS[section].map : 'The list shows UK-wide figures.'}`;
-    } else if (isFiltered) {
-      if (!count) text = 'No places match.';
-      action.textContent = 'Show all places';
-      action.onclick = showAll;
-      action.hidden = false;
+      const onMap = shading.current() ? SECTIONS[section].map : '';
+      text = `No single places are listed under ${section}. ${byId('list').hidden ? onMap : 'The list shows UK-wide figures.'}`.trim();
     }
     if (byId('results').textContent !== text) byId('results').textContent = text;
-  }
-
-  function showAll() {
-    byId('search').value = '';
-    setSection(null);
-    byId('search').focus();
   }
 
   // Researched markers can be hidden while areas are shaded.
@@ -452,17 +430,15 @@
     });
   }
 
-  // Search and the chosen section apply to the map and the list together.
+  // The chosen section applies to the map and the list together.
   function update() {
     const matches = matchingPlaces();
     drawPlaces(matches);
     if (sites) {
       // Energy sites come from their own file, so they write their own list and count.
-      const shown = energy.search(searchWords());
+      const shown = energy.render();
       byId('list').replaceChildren(...shown.cards);
       byId('results').textContent = shown.text;
-      byId('results-action').textContent = 'Show all places';
-      byId('results-action').onclick = showAll;
       byId('results-action').hidden = false;
     } else {
       // A section's list leads with its UK-wide figures.
@@ -513,21 +489,25 @@
   // What the map is for: a section, 'Sites' for energy sites, or null for everything.
   const currentView = () => (sites ? 'Sites' : section);
 
-  function setSection(name, { energySites = false, keepShading = false } = {}) {
+  function setSection(name, { energySites = false } = {}) {
     section = name;
     sites = energySites && name === 'Climate';
     setCategory(null);
     byId('land-bar').hidden = section !== 'Wildlife';
     byId('climate-bar').hidden = section !== 'Climate';
-    byId('sites-toggle').textContent = sites ? 'Back to emissions and flood warnings' : 'Show renewable energy sites';
-    byId('sections').querySelectorAll('button').forEach((button) => {
-      button.setAttribute('aria-pressed', String((button.dataset.section || null) === section));
+    byId('climate-map').hidden = section !== 'Climate';
+    byId('show-emissions').setAttribute('aria-pressed', String(!sites));
+    byId('show-sites').setAttribute('aria-pressed', String(sites));
+    byId('map-bar').hidden = !shading.belongsTo(section);
+    byId('sections').querySelectorAll('a').forEach((link) => {
+      if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     });
     if (openPanel && ['entry', 'stack'].includes(openPanel.kind)) closePanel({ returnFocus: false });
     drawLead();
     energy.show(sites);
     update();
-    if (!keepShading) shading.viewChanged(currentView());
+    shading.viewChanged(currentView());
     floods.viewChanged(currentView());
     climate.sectionChanged(section);
     renewables.sectionChanged(section);
@@ -537,14 +517,14 @@
   }
 
   function drawSections() {
-    byId('sections').replaceChildren(...['', ...Object.keys(SECTIONS)].map((name) => {
-      const button = make('button');
-      button.type = 'button';
-      button.dataset.section = name;
-      if (name) button.innerHTML = symbol({ section: name });
-      button.append(make('span', '', name || 'All researched places'));
-      button.addEventListener('click', () => setSection(name || null));
-      return button;
+    byId('sections').replaceChildren(...Object.keys(SECTIONS).map((name) => {
+      const link = make('a');
+      link.href = address({ section: name.toLowerCase() });
+      link.dataset.section = name;
+      link.dataset.go = 'section';
+      link.innerHTML = symbol({ section: name });
+      link.append(make('span', '', name));
+      return link;
     }));
     drawCategories();
   }
@@ -601,6 +581,47 @@
 
   /* ---------- Shareable addresses ---------- */
 
+  // An address on this page, keeping the preview of drafts if it is on.
+  function address(parts) {
+    const query = new URLSearchParams();
+    const preview = new URLSearchParams(location.search).get('preview');
+    if (preview) query.set('preview', preview);
+    Object.entries(parts).forEach(([name, value]) => { if (value) query.set(name, value); });
+    return String(query) ? `?${query}` : './';
+  }
+
+  // Changes what is shown and adds one history entry, so Back undoes it.
+  function visit(change) {
+    applying = true;
+    try { change(); } finally { applying = false; }
+    writeUrl(true);
+  }
+
+  // Sections and search results are real links, followed without reloading the page.
+  function followLink(event) {
+    const link = event.target.closest('a[data-go]');
+    if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (isSheet() && link.dataset.go === 'result') setTall(byId('sidebar'), 'sheet-grip', false);
+    if (link.dataset.go === 'section') {
+      visit(() => {
+        closePanel({ returnFocus: false });
+        byId('search').value = '';
+        search.run();
+        setSection(link.dataset.section || null);
+      });
+      if (link.id === 'results-action') byId('sections').querySelector('a').focus();
+      return;
+    }
+    const next = new URL(link.href);
+    if (!byId('list').hidden) next.searchParams.set('view', 'list'); // stay in the list
+    if (next.search !== location.search) history.pushState(null, '', next);
+    applyUrl().then(() => {
+      // The link has gone, so move on to what it opened.
+      if (!openPanel) byId('main').focus({ preventScroll: true });
+    });
+  }
+
   function currentQuery() {
     const query = new URLSearchParams();
     const old = new URLSearchParams(location.search);
@@ -618,6 +639,7 @@
       const filters = energy.filters();
       add('group', filters.group);
       add('status', filters.status);
+      add('match', filters.match);
     }
     add('species', sightings.current());
     if (openPanel) Object.entries(openPanel.url || {}).forEach(([name, value]) => add(name, value));
@@ -630,7 +652,7 @@
     const query = currentQuery();
     const next = `${location.pathname}${query ? `?${query}` : ''}`;
     if (next === `${location.pathname}${location.search}`) return;
-    history[push && openPanel && openPanel.url ? 'pushState' : 'replaceState'](null, '', next);
+    history[push ? 'pushState' : 'replaceState'](null, '', next);
   }
 
   // An old link to an entry that was taken off the site on purpose says so.
@@ -654,15 +676,26 @@
       closePanel({ returnFocus: false });
       const old = get('layer').toLowerCase();
       const [older, olderSites] = Object.hasOwn(OLD_LAYERS, old) ? OLD_LAYERS[old] : [];
-      const wantedSection = Object.keys(SECTIONS).find((key) => key.toLowerCase() === get('section').toLowerCase()) || older || null;
+      const oldSites = Boolean(get('sites') || olderSites || get('energy'));
+      let wantedSection = Object.keys(SECTIONS).find((key) => key.toLowerCase() === get('section').toLowerCase()) || older || null;
+      if (!wantedSection && get('species')) wantedSection = 'Wildlife';
+      if (!wantedSection && (get('area') || oldSites) && !get('shade')) wantedSection = 'Climate';
+      // Any section could once shade any figures. Those addresses now open the section that has them.
+      const owner = shading.sectionOf(get('shade'));
+      if (owner && !oldSites && !get('entry') && !get('species')) wantedSection = owner;
       byId('search').value = get('q');
       byId('show-markers').checked = get('markers') !== 'off';
-      energy.set({ group: get('group'), status: get('status') });
-      setSection(wantedSection, { energySites: Boolean(get('sites') || olderSites || get('energy')) });
+      // The search box used to filter energy sites, so older addresses keep those words in q.
+      const oldWords = olderSites ? get('q') : '';
+      if (oldWords) byId('search').value = '';
+      energy.set({ group: get('group'), status: get('status'), match: get('match') || oldWords });
+      setSection(wantedSection, { energySites: oldSites });
+      search.run();
+      if (get('q') && !oldWords && isSheet()) setTall(byId('sidebar'), 'sheet-grip', true);
       const wanted = Object.keys(CATEGORIES).find((name) => slug(name) === get('category'));
       if (wanted && section === 'Wildlife') { setCategory(wanted); update(); }
       setView(get('view') === 'list' || !map ? 'list' : 'map');
-      if (get('shade')) await shading.set(get('shade'));
+      if (get('shade') === 'none') await shading.set(false);
       if (get('species') && section === 'Wildlife') await sightings.set(get('species'));
       if (get('entry')) {
         const entry = data.places.find((item) => item.id === get('entry'));
@@ -671,7 +704,7 @@
           if (map) map.reveal(entry.lat, entry.lon, 9);
         } else await explainMissing(get('entry'));
       } else if (get('energy') && sites) energy.open(get('energy'));
-      else if (get('area')) await shading.openArea(get('area'));
+      else if (get('area')) await shading.openArea(get('area'), get('grant'));
       else if (get('panel') === 'national') showNational();
       else if (get('panel') === 'about') showAbout();
       else if (get('panel') === 'climate' && section === 'Climate') await climate.open();
@@ -698,15 +731,21 @@
       byId('side-hide').focus();
     });
     sheetQuery.addEventListener('change', () => setSidebar(true));
-    byId('open-national').addEventListener('click', () => togglePanel('national', showNational));
     byId('open-about').addEventListener('click', () => togglePanel('about', showAbout));
     byId('view-map').addEventListener('click', () => setView('map'));
     byId('view-list').addEventListener('click', () => setView('list'));
     let waiting = 0;
+    const makeRoom = () => { if (isSheet()) setTall(sidebar, 'sheet-grip', true); }; // for the results
     byId('search').addEventListener('input', () => {
+      if (byId('search').value) makeRoom();
       clearTimeout(waiting);
-      waiting = setTimeout(() => { update(); writeUrl(); }, 250);
+      waiting = setTimeout(() => { search.run(); writeUrl(); }, 200);
     });
+    byId('search').addEventListener('focus', () => {
+      search.warm();
+      makeRoom();
+    });
+    document.addEventListener('click', followLink);
     byId('show-markers').addEventListener('change', () => { update(); writeUrl(); });
 
     const shared = {
@@ -716,20 +755,21 @@
       credit: setCredit,
       // Area shading and species squares take turns on the map.
       clearShading: () => shading.clear(),
-      clearSightings() {
-        if (sightings) sightings.clear();
-        if (sites) setSection(section, { keepShading: true }); // its markers would cover the shaded areas
-      },
+      clearSightings: () => { if (sightings) sightings.clear(); },
       // A module changed what is shown.
       changed() {
         if (!shading) return;
-        byId('markers-choice').hidden = !shading.current();
-        if (started) drawPlaces(matchingPlaces());
+        byId('markers-choice').hidden = !shading.current() || !matchingPlaces().length;
+        if (started) {
+          drawPlaces(matchingPlaces());
+          if (!sites) describeResults(matchingPlaces().length);
+        }
         writeUrl();
       },
       fact,
       correctionLink,
-      simplify,
+      address,
+      energyProjects: () => energy.all(),
       update,
       openKind: () => openPanel && openPanel.kind
     };
@@ -739,7 +779,12 @@
     sightings = EnvSightings.connect(shared);
     energy = EnvEnergy.connect(shared);
     renewables = EnvRenewables.connect(shared);
-    byId('sites-toggle').addEventListener('click', () => setSection('Climate', { energySites: !sites }));
+    search = EnvSearch.connect(shared, {
+      box: byId('search'), holder: byId('search-results'), status: byId('search-status'), groups: byId('search-groups'), browse: byId('browse')
+    });
+    search.setData({ places: data.places, national: data.national, label: kindLabel });
+    byId('show-emissions').addEventListener('click', () => { if (sites) visit(() => setSection('Climate')); });
+    byId('show-sites').addEventListener('click', () => { if (!sites) visit(() => setSection('Climate', { energySites: true })); });
     window.addEventListener('popstate', applyUrl);
     document.addEventListener('keydown', (event) => {
       // In the search box, Escape clears the text instead.

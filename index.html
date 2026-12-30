@@ -29,48 +29,53 @@
   <aside class="sidebar" id="sidebar" aria-label="Menu">
     <button type="button" class="grip" id="sheet-grip" aria-expanded="false" aria-controls="sidebar" aria-label="Show more options"></button>
     <div class="side-head">
-      <h1>UK Environment Map</h1>
+      <h1><a href="./" data-go="section">UK Environment Map</a></h1>
       <button type="button" class="icon-button" id="side-hide" aria-label="Hide the menu">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg>
       </button>
     </div>
     <p class="tagline">How is the UK’s environment doing, and what’s being done about it, nationally and near you?</p>
 
-    <div class="toolbar" id="toolbar" role="search" aria-label="Find places" hidden>
-      <input type="search" id="search" name="q" spellcheck="false" aria-label="Search by place or project name" placeholder="Search places and projects…" autocomplete="off">
-      <div class="switch" role="group" aria-label="View">
-        <button type="button" id="view-map" aria-pressed="true">Map</button>
-        <button type="button" id="view-list" aria-pressed="false">List</button>
-      </div>
-      <div class="results">
-        <p id="results" role="status"></p>
-        <button type="button" class="text-button" id="results-action" hidden></button>
+    <div class="toolbar" id="toolbar" hidden>
+      <div role="search">
+        <input type="search" id="search" name="q" spellcheck="false" aria-label="Search councils, species, topics, projects and energy sites" placeholder="Search councils, species, topics…" autocomplete="off">
       </div>
 
-      <div class="filters" id="filters" role="group" aria-label="Choose a section">
-        <div class="theme" id="sections"></div>
+      <p id="search-status" role="status"></p>
+      <div id="search-results" hidden>
+        <div id="search-groups"></div>
+      </div>
+
+      <div class="browse" id="browse">
+        <nav class="sections" id="sections" aria-label="Sections"></nav>
+
+        <div class="view-row">
+          <div class="results">
+            <p id="results" role="status"></p>
+            <a class="text-button" id="results-action" href="./" data-go="section" hidden>Show all places</a>
+          </div>
+          <div class="switch" role="group" aria-label="View">
+            <button type="button" id="view-map" aria-pressed="true">Map</button>
+            <button type="button" id="view-list" aria-pressed="false">List</button>
+          </div>
+        </div>
 
         <div class="live" id="climate-bar" hidden>
           <h2>Long-term trends</h2>
           <button type="button" class="text-button" id="climate-open">Temperature and rainfall since the 1800s</button>
           <button type="button" class="text-button" id="renewables-open">Renewable electricity since 1990</button>
-          <button type="button" class="text-button" id="sites-toggle">Show renewable energy sites</button>
         </div>
 
-        <div class="live lead" id="lead" hidden></div>
-
-        <div class="live" id="sightings-bar" hidden>
-          <label for="species">Recorded sightings</label>
-          <select id="species" name="species">
-            <option value="">Choose a species</option>
-            <option value="hedgehog">Hedgehog</option>
-            <option value="water-vole">Water vole</option>
-            <option value="red-squirrel">Red squirrel</option>
-            <option value="otter">Otter</option>
-          </select>
-          <button type="button" class="text-button" id="species-about" hidden>About these sightings</button>
+        <div class="live" id="map-bar" role="group" aria-labelledby="map-bar-title" hidden>
+          <h2 id="map-bar-title">On the map</h2>
+          <div class="switch" id="climate-map" role="group" aria-label="Climate map" hidden>
+            <button type="button" id="show-emissions" aria-pressed="true">Emissions and floods</button>
+            <button type="button" id="show-sites" aria-pressed="false">Energy sites</button>
+          </div>
+          <label class="check" id="shade-choice" hidden><input type="checkbox" id="shading" name="shade"> <span id="shade-name"></span></label>
+          <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" name="markers" checked> Researched projects</label>
+          <button type="button" class="text-button" id="find-area" hidden>Find a council area</button>
         </div>
-        <div class="live categories" id="land-bar" role="group" aria-label="Filter wildlife and land entries" hidden></div>
 
         <div class="live" id="energy-bar" role="group" aria-label="Filter energy sites" hidden>
           <label for="energy-group">Type of site</label>
@@ -86,6 +91,7 @@
               <option value="waste">Waste incinerators and similar</option>
               <option value="other">Hydrogen and unknown</option>
             </optgroup>
+            <option value="any">All energy sites, renewable or not</option>
           </select>
           <label for="energy-status">Status</label>
           <select id="energy-status" name="status">
@@ -94,25 +100,32 @@
             <option value="2">Awaiting construction</option>
             <option value="">All three</option>
           </select>
+          <button type="button" class="text-button" id="energy-clear" hidden></button>
         </div>
         <div class="live" id="flood-bar" hidden>
           <p id="flood-status" role="status"></p>
           <button type="button" class="text-button" id="flood-list">See flood warnings</button>
         </div>
-      </div>
+        <div class="live" id="sightings-bar" hidden>
+          <label for="species">Recorded sightings</label>
+          <select id="species" name="species">
+            <option value="">Choose a species</option>
+            <option value="hedgehog">Hedgehog</option>
+            <option value="water-vole">Water vole</option>
+            <option value="red-squirrel">Red squirrel</option>
+            <option value="otter">Otter</option>
+          </select>
+          <button type="button" class="text-button" id="species-about" hidden>About these sightings</button>
+        </div>
+        <div class="live categories" id="land-bar" role="group" aria-label="Filter wildlife and land entries" hidden></div>
 
-      <div class="overlays">
-        <h2><label for="shading">Shade council areas</label></h2>
-        <select id="shading" name="shade"><option value="">None</option></select>
-        <button type="button" class="text-button" id="find-area" hidden>Find an area</button>
-        <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" name="markers" checked> Show researched markers</label>
+        <div class="live lead" id="lead" hidden></div>
       </div>
     </div>
 
-    <nav class="side-links" id="actions" hidden>
-      <button type="button" id="open-national" aria-expanded="false" aria-controls="panel">UK-wide figures</button>
+    <div class="side-links" id="actions" hidden>
       <button type="button" id="open-about" aria-expanded="false" aria-controls="panel">About</button>
-    </nav>
+    </div>
   </aside>
 
   <main class="stage" id="main" tabindex="-1">
@@ -151,7 +164,7 @@
     <h3>What is here</h3>
     <ul>
       <li><strong>Wildlife:</strong> how birds are doing, where four species have been recorded, and land bought for nature or under threat.</li>
-      <li><strong>Pollution:</strong> fly-tipping by council, and the planned deposit return scheme.</li>
+      <li><strong>Pollution:</strong> fly-tipping by council, litter, and the planned deposit return scheme.</li>
       <li><strong>Climate:</strong> emissions per person, temperature, rainfall, sea level, live flood warnings and renewable energy.</li>
       <li><strong>Projects:</strong> what was done, what it cost and whether it worked, plus lottery grants for nature.</li>
     </ul>
@@ -191,6 +204,7 @@
   <script src="js/renewables.js"></script>
   <script src="js/sightings.js"></script>
   <script src="js/energy.js"></script>
+  <script src="js/search.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

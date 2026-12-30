@@ -84,9 +84,11 @@
   // `app` holds the helpers shared by app.js.
   function connect(app) {
     const { make, showPanel, closePanel } = app;
-    const choice = byId('shading');
+    const choice = byId('shading'); // a checkbox for the section's own dataset
+    const holder = byId('shade-choice');
     const finder = byId('find-area');
 
+    let own = ''; // the dataset the open section has, or ''
     let current = ''; // a key of DATASETS, or '' for none
     let borders = null; // the download of council borders, shared by the datasets
     const loaded = {}; // dataset key -> { info, areas }
@@ -326,6 +328,7 @@
 
     function grantItem(grant) {
       const item = make('li');
+      item.dataset.ref = grant.ref;
       item.append(make('h3', '', grant.title),
         make('p', 'grant-money', `Grant: £${grant.amount.toLocaleString('en-GB')}`),
         make('p', 'grant-detail', `Awarded ${day(grant.date)} to ${grant.to}. ${grant.programme}. Reference ${grant.ref}.`));
@@ -382,7 +385,7 @@
       return content;
     }
 
-    function showArea(code, { zoom = false } = {}) {
+    function showArea(code, { zoom = false, grant = '' } = {}) {
       const area = info().areas[code];
       const content = dataset().list ? grantContent(area) : figureContent(area);
       const another = make('button', 'text-button', 'Find another area');
@@ -395,9 +398,16 @@
         title: area.name,
         content,
         opener: finder,
-        url: { area: code },
+        url: { area: code, grant },
         onClose: () => { if (app.map) app.map.highlight('shading', ''); },
         onShown: () => {
+          const item = grant && byId('panel-body').querySelector(`[data-ref="${CSS.escape(grant)}"]`);
+          if (item) {
+            item.classList.add('is-found');
+            const more = item.querySelector('details');
+            if (more) more.open = true;
+            item.scrollIntoView({ block: 'center' });
+          }
           const map = app.map;
           if (!map) return;
           map.highlight('shading', code);
@@ -476,14 +486,14 @@
       hide();
       if (key) app.clearSightings();
       current = key;
-      choice.value = key;
+      choice.checked = Boolean(key);
       app.changed();
       if (key && !loaded[key]) {
         choice.setAttribute('aria-busy', 'true');
         try {
           await load(key);
         } catch (error) {
-          if (current === key) { current = ''; choice.value = ''; app.changed(); }
+          if (current === key) { current = ''; choice.checked = false; app.changed(); }
           app.showMessage(`${DATASETS[key].title} could not load: ${error.message}. Try choosing it again.`);
         } finally {
           choice.removeAttribute('aria-busy');
@@ -496,30 +506,27 @@
       }
     }
 
-    choice.append(...Object.entries(DATASETS).map(([key, { title, nation }]) => {
-      const option = make('option', '', nation ? `${title} (${nation})` : title);
-      option.value = key;
-      return option;
-    }));
-    choice.addEventListener('change', () => choose(choice.value));
+    choice.addEventListener('change', () => choose(choice.checked ? own : ''));
     finder.addEventListener('click', () => (app.openKind() === 'finder' ? closePanel() : showFinder()));
 
     // The dataset each section opens with. Changing section always brings up its own.
     const BELONGS = { Pollution: 'flytipping', Climate: 'emissions', Projects: 'grants' };
     function viewChanged(view) {
-      const wanted = BELONGS[view] || '';
-      if (current !== wanted) choose(wanted);
+      own = BELONGS[view] || '';
+      holder.hidden = !own;
+      if (own) byId('shade-name').textContent = `${DATASETS[own].title} by council${DATASETS[own].nation ? ` (${DATASETS[own].nation} only)` : ''}`;
+      if (current !== own) choose(own);
     }
 
     function clear() {
       if (current) choose('');
     }
 
-    async function openArea(code) {
+    async function openArea(code, grant) {
       if (current && !loaded[current]) await load(current);
       if (current && Object.hasOwn(info().areas, code)) {
         draw();
-        showArea(code, { zoom: true });
+        showArea(code, { zoom: true, grant });
       }
     }
 
@@ -528,8 +535,8 @@
       clear,
       openArea,
       current: () => current,
-      // A choice made by the visitor, or by an address they followed.
-      set: (key) => choose(Object.hasOwn(DATASETS, key) ? key : ''),
+      set: (isOn) => choose(isOn ? own : ''),
+      sectionOf: (key) => Object.keys(BELONGS).find((name) => BELONGS[name] === key) || null,
       belongsTo: (view) => BELONGS[view] || ''
     };
   }

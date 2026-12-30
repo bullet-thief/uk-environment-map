@@ -41,9 +41,9 @@
 
     let data = null;
     let projects = [];
-    let loading = false;
+    let loading = null;
     let active = false;
-    let words = [];
+    let match = ''; // words the sites must contain, from a search
     let shownCount = PAGE;
     let wanted = null; // a project to open once the file has arrived
 
@@ -76,11 +76,20 @@
       return [labels, facts, source(), app.correctionLink(title(project))];
     }
 
-    const inGroup = (project) => (choice.value ? project.group === choice.value : !NOT_RENEWABLE[project.group]);
-    const groupName = () => (choice.value ? GROUPS[choice.value][0] : 'Renewable energy');
-    const matches = () => projects.filter((project) => inGroup(project)
-      && (status.value === '' || project.status === Number(status.value))
-      && words.every((word) => project.search.includes(word)));
+    const inGroup = (project) => {
+      if (choice.value === 'any') return true;
+      return choice.value ? project.group === choice.value : !NOT_RENEWABLE[project.group];
+    };
+    const groupName = () => {
+      if (choice.value === 'any') return 'Energy';
+      return choice.value ? GROUPS[choice.value][0] : 'Renewable energy';
+    };
+    const matches = () => {
+      const words = match ? EnvSearch.wordsOf(match) : [];
+      return projects.filter((project) => inGroup(project)
+        && (status.value === '' || project.status === Number(status.value))
+        && EnvSearch.matches(words, project.search));
+    };
 
     /* ---------- Map ---------- */
 
@@ -182,7 +191,7 @@
       const unplaced = shown.filter((project) => project.lat === null).length;
       const which = status.value === '' ? '' : ` ${data.statuses[Number(status.value)].toLowerCase()}`;
       return {
-        text: `${groupName()}: ${number(shown.length)}${which} of ${number(projects.filter(inGroup).length)} projects${unplaced ? `, ${unplaced} with no map position` : ''}`,
+        text: `${groupName()}${match ? ` sites matching “${match}”` : ''}: ${number(shown.length)}${which} of ${number(projects.filter(inGroup).length)} projects${unplaced ? `, ${unplaced} with no map position` : ''}`,
         cards: cards(shown)
       };
     }
@@ -202,30 +211,39 @@
 
     /* ---------- Turning the sites on and off ---------- */
 
+    // Downloads the file once. The search box uses it too, without showing the sites.
+    function fetchSites() {
+      if (!loading) {
+        loading = (async () => {
+          const response = await fetch(FILE, { cache: 'no-cache' });
+          if (!response.ok) throw new Error(`the server answered ${response.status}`);
+          const file = await response.json();
+          projects = file.projects.map((row) => {
+            const project = Object.fromEntries(file.columns.map((column, index) => [column, row[index]]));
+            project.group = groupOf(project.technology);
+            project.title = title(project);
+            project.search = EnvSearch.prepareAll(`${project.name} ${project.operator || ''} ${project.area} ${project.nation} ${project.technology}`);
+            return project;
+          });
+          data = file;
+          Object.entries(GROUPS).forEach(([key, [name]]) => {
+            const count = projects.filter((project) => project.group === key).length;
+            const option = choice.querySelector(`option[value="${key}"]`);
+            option.textContent = `${name} (${number(count)})`;
+          });
+          choice.options[0].textContent = `All renewable generation (${number(projects.filter((project) => !NOT_RENEWABLE[project.group]).length)})`;
+        })();
+        loading.catch(() => { loading = null; }); // so it can be tried again
+      }
+      return loading;
+    }
+
     async function load() {
-      if (data || loading) return;
-      loading = true;
+      if (data) return;
       try {
-        const response = await fetch(FILE, { cache: 'no-cache' });
-        if (!response.ok) throw new Error(`the server answered ${response.status}`);
-        const file = await response.json();
-        projects = file.projects.map((row) => {
-          const project = Object.fromEntries(file.columns.map((column, index) => [column, row[index]]));
-          project.search = app.simplify(`${project.name} ${project.operator || ''} ${project.area} ${project.nation}`);
-          project.group = groupOf(project.technology);
-          return project;
-        });
-        data = file;
-        Object.entries(GROUPS).forEach(([key, [name]]) => {
-          const count = projects.filter((project) => project.group === key).length;
-          const option = choice.querySelector(`option[value="${key}"]`);
-          option.textContent = `${name} (${number(count)})`;
-        });
-        choice.options[0].textContent = `All renewable generation (${number(projects.filter((project) => !NOT_RENEWABLE[project.group]).length)})`;
+        await fetchSites();
       } catch (error) {
-        showMessage(`Energy sites could not load: ${error.message}. Show them again to retry.`);
-      } finally {
-        loading = false;
+        if (active) showMessage(`Energy sites could not load: ${error.message}. Show them again to retry.`);
       }
       if (active && data) {
         app.update();
@@ -234,22 +252,30 @@
       }
     }
 
+    // A search narrows the sites until this is pressed or the visitor leaves.
+    const clearMatch = byId('energy-clear');
+    function setMatch(text) {
+      match = text;
+      clearMatch.hidden = !text;
+      clearMatch.textContent = `Stop filtering by “${text}”`;
+    }
+    clearMatch.addEventListener('click', () => { setMatch(''); changed(); choice.focus(); });
+
     const changed = () => { shownCount = PAGE; app.update(); app.changed(); };
     choice.addEventListener('change', changed);
     status.addEventListener('change', changed);
 
     return {
-      search(searchWords) {
-        if (searchWords.join(' ') !== words.join(' ')) shownCount = PAGE;
-        words = searchWords;
-        return render();
-      },
+      render,
+      all: () => fetchSites().then(() => projects),
       open: openRef,
       // Operational is the starting view; "all" in an address means every status.
-      filters: () => ({ group: choice.value, status: status.value === '0' ? '' : status.value || 'all' }),
-      set({ group, status: wantedStatus }) {
+      filters: () => ({ group: choice.value, status: status.value === '0' ? '' : status.value || 'all', match }),
+      set({ group, status: wantedStatus, match: words }) {
+        setMatch(words);
+        shownCount = PAGE;
         const key = group === 'battery' ? 'storage' : group; // the name in older links
-        choice.value = Object.hasOwn(GROUPS, key) ? key : '';
+        choice.value = key === 'any' || Object.hasOwn(GROUPS, key) ? key : '';
         status.value = wantedStatus === 'all' ? '' : (['1', '2'].includes(wantedStatus) ? wantedStatus : '0');
       },
       show(wanted) {
@@ -263,6 +289,7 @@
         }
         if (app.openKind() === 'energy') closePanel({ returnFocus: false });
         undraw();
+        setMatch('');
         choice.value = '';
         status.value = '0';
         shownCount = PAGE;

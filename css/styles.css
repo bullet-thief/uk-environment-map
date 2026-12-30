@@ -124,7 +124,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .tagline { margin: 0 0 0.8rem; color: var(--ink-soft); font-size: 0.9rem; }
 
 .toolbar { display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.92rem; }
-.toolbar h2 { margin: 0.8rem 0 0; font-size: 1rem; }
 .switch { display: flex; }
 .switch button { flex: 1; }
 .switch button:first-child { border-radius: 6px 0 0 6px; }
@@ -132,26 +131,54 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .switch button[aria-pressed="true"] { position: relative; }
 .results p { display: inline; margin: 0 0.6rem 0 0; color: var(--ink-soft); }
 
-.filters { display: flex; flex-direction: column; gap: 0.3rem; }
-.theme { display: flex; flex-direction: column; }
-.theme button {
+.browse { display: flex; flex-direction: column; gap: 0.5rem; }
+.side-head h1 a { color: inherit; text-decoration: none; }
+.side-head h1 a:hover { text-decoration: underline; }
+.sections { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.sections a {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-height: 40px;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid transparent;
+  min-height: 44px;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #767676;
   border-radius: 6px;
-  background: none;
-  text-align: left;
-  cursor: pointer;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
 }
-.theme button:hover { background: var(--paper); }
-.theme button[aria-pressed="true"] { border-color: var(--accent); background: var(--paper); }
-.theme .symbol { width: 16px; height: 16px; }
+.sections a:hover { border-color: var(--ink); }
+.sections a[aria-current] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sections .symbol { width: 16px; height: 16px; }
+
+/* Map or list: smaller, because the sections come first */
+.view-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; }
+.view-row .switch { flex: none; }
+.view-row .switch button { min-height: 32px; padding: 0.1rem 0.6rem; font-size: 0.85rem; }
+.live .switch { align-self: stretch; }
+.live .switch button { min-height: 36px; padding: 0.2rem 0.4rem; font-size: 0.85rem; background: var(--ground); }
+
+/* Search results */
+[role="search"] input { width: 100%; }
+#search-status { margin: 0; color: var(--ink-soft); }
+#search-status:empty { margin-top: -0.6rem; } /* no gap while there is nothing to say */
+.search-note { margin: 0.5rem 0 0; }
+.chip { min-height: 32px; margin: 0.2rem 0; padding: 0.1rem 0.7rem; border: 1px solid #767676; border-radius: 16px; background: var(--paper); cursor: pointer; }
+.chip:hover { border-color: var(--ink); }
+.result-group { margin-top: 0.9rem; }
+.toolbar .result-group h2 { margin: 0 0 0.2rem; font-size: 0.92rem; }
+.result-group ul { margin: 0; padding: 0; list-style: none; }
+.result-group li a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 0.35rem 0.6rem; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.result-group li a:hover { background: var(--paper); }
+.result-group li a:hover .result-title { text-decoration: underline; }
+.result-note { color: var(--ink-soft); font-size: 0.85rem; }
+.result-more { display: inline-block; padding: 0.4rem 0.6rem; color: var(--accent); }
+.grants li.is-found { margin: 0 -0.6rem; padding: 0.7rem 0.6rem; border: 2px solid var(--accent); border-radius: 6px; }
 
 /* Controls that belong to the chosen section */
-.live { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; margin: 0.1rem 0 0.4rem 0.6rem; padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--paper); }
+.live { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; margin: 0; padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--paper); }
 .live p { margin: 0; }
 .live .text-button { text-align: left; }
 .live h2 { margin: 0; font-size: 0.92rem; }
@@ -164,9 +191,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .categories button[aria-pressed="true"] { border-color: var(--accent); }
 .categories .symbol { width: 16px; height: 16px; }
 
-.overlays { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }
-.overlays h2 { align-self: stretch; }
-.overlays select { align-self: stretch; }
 .check { display: flex; align-items: center; gap: 0.5rem; min-height: 32px; }
 .side-links { display: flex; gap: 0.5rem; margin-top: auto; padding-top: 1rem; }
 .side-links button { flex: 1; }
@@ -433,7 +457,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 
 /* Bottom sheets. Must match sheetQuery in app.js. */
 @media (max-width: 720px) and (min-height: 501px) {
-  body { flex-direction: column; --sheet: 9.6rem; }
+  body { flex-direction: column; --sheet: 10.8rem; }
   body.has-panel { --sheet: 52%; }
   /* The map stops where the sheet starts, so nothing on it is ever covered. */
   .stage { flex: none; height: calc(100% - var(--sheet)); }
@@ -449,7 +473,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     box-shadow: 0 -6px 24px rgb(0 0 0 / 0.6);
     scroll-padding-top: 36px; /* keeps the focused item clear of the grip */
   }
-  .sidebar { height: 9.6rem; z-index: 10; background: var(--paper); padding-bottom: max(1.2rem, env(safe-area-inset-bottom)); }
+  .sidebar { height: 10.8rem; z-index: 10; background: var(--paper); padding-bottom: max(1.2rem, env(safe-area-inset-bottom)); }
   .sidebar.is-tall { height: 80%; }
   .no-sidebar .sidebar { display: flex; }
   .has-panel .sidebar { display: none; }
@@ -478,9 +502,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
   .tagline, .menu-open, .side-head .icon-button { display: none !important; }
   /* The title stays for screen readers while the sheet is short. */
   .sidebar:not(.is-tall) .side-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .toolbar > input { font-size: 1rem; flex: none; }
+  [role="search"] input { font-size: 1rem; }
   select, .live select { font-size: 1rem; }
-  .switch button { min-height: 36px; }
   .toolbar { gap: 0.45rem; }
 
   .legend { top: 0.4rem; right: 0.4rem; max-width: 9rem; font-size: 0.75rem; }
