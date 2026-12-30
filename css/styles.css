@@ -150,9 +150,13 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .theme button[aria-pressed="true"] { border-color: var(--accent); background: var(--paper); }
 .theme .symbol { width: 16px; height: 16px; }
 
-/* Controls that belong to the chosen layer */
+/* Controls that belong to the chosen section */
 .live { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; margin: 0.1rem 0 0.4rem 0.6rem; padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--paper); }
 .live p { margin: 0; }
+.live .text-button { text-align: left; }
+.live h2 { margin: 0; font-size: 0.92rem; }
+.lead .text-button { color: var(--ink); }
+.lead strong { color: var(--accent); }
 .live select { align-self: stretch; background: var(--ground); }
 
 .categories button { display: flex; align-items: center; gap: 0.5rem; align-self: stretch; min-height: 36px; padding: 0.2rem 0.5rem; border: 1px solid transparent; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
@@ -172,11 +176,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .symbol { flex: none; overflow: visible; stroke-width: 2.5; }
 .layer-Projects { fill: var(--accent); stroke: #000; }
 .layer-Wildlife { fill: #e6e6e6; stroke: #000; }
-.layer-Weather { fill: #000; stroke: var(--accent); }
-.layer-Litter { fill: #000; stroke: #e6e6e6; }
+.layer-Climate { fill: #000; stroke: var(--accent); }
+.layer-Pollution, .layer-Litter { fill: #000; stroke: #e6e6e6; }
 .layer-Buildings { fill: #8a8a8a; stroke: #fff; }
 .layer-Land { fill: #fff; stroke: var(--accent); }
-.layer-Energy { fill: var(--accent); stroke: #000; }
 
 /* Messages */
 

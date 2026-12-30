@@ -1,4 +1,4 @@
-/* Recorded sightings of four species from the NBN Atlas, part of the Wildlife layer.
+/* Recorded sightings of four species from the NBN Atlas, part of the Wildlife section.
    Squares show where a species was recorded, not how many there are.
    Nothing is downloaded until a species is chosen. */
 (function () {
@@ -198,8 +198,8 @@
       current: () => current,
       set: (key) => choose(['hedgehog', 'water-vole', 'red-squirrel', 'otter'].includes(key) ? key : ''),
       clear: () => { if (current) clear(); },
-      filterChanged(layerName) {
-        const wanted = layerName === 'Wildlife';
+      sectionChanged(section) {
+        const wanted = section === 'Wildlife';
         bar.hidden = !wanted;
         if (!wanted && current) clear();
       }

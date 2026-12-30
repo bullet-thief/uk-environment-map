@@ -8,6 +8,7 @@ Thumbs.db
 data/raw/
 __pycache__/
 data/drafts/
+data/archive/
 
 # Notes kept on this computer, not published
 README.md

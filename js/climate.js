@@ -1,4 +1,4 @@
-/* Met Office temperature and rainfall by region, part of the Weather layer.
+/* Met Office temperature and rainfall by region, part of the Climate section.
    Nothing is downloaded until the charts are opened. */
 (function () {
   'use strict';
@@ -204,7 +204,7 @@
         } finally {
           button.removeAttribute('aria-busy');
         }
-        if (byId('flood-bar').hidden) return; // left the Weather layer while loading
+        if (byId('climate-bar').hidden) return; // left the section while loading
       }
       showPanel({
         kind: 'climate',
@@ -221,8 +221,8 @@
 
     return {
       open: () => (app.openKind() === 'climate' ? null : open()),
-      filterChanged(layerName) {
-        if (layerName !== 'Weather' && app.openKind() === 'climate') closePanel({ returnFocus: false });
+      sectionChanged(section) {
+        if (section !== 'Climate' && app.openKind() === 'climate') closePanel({ returnFocus: false });
       }
     };
   }

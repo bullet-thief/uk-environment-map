@@ -3,7 +3,8 @@
 (function () {
   'use strict';
 
-  const LAYERS = ['Projects', 'Wildlife', 'Weather', 'Litter', 'Buildings', 'Land'];
+  const SECTIONS = ['Wildlife', 'Pollution', 'Climate', 'Projects'];
+  const KINDS = ['Sustainability project', 'Litter initiative', 'Wildlife project', 'Building', 'Land'];
   const CATEGORIES = ['Protection or restoration', 'Development or extraction', 'Disputed', 'Purpose not stated'];
   const STAGES = ['planned', 'under construction', 'complete'];
   const COST_TYPES = ['Total', 'Grant', "One funder's share", 'Not stated'];
@@ -11,9 +12,9 @@
   // A generous box around the UK. It also catches swapped lat and lon.
   const UK = { south: 49, north: 61.5, west: -9, east: 2.5 };
 
-  const PLACE_COLUMNS = ['layer', 'name', 'place', 'lat', 'lon', 'cost', 'cost_type',
+  const PLACE_COLUMNS = ['section', 'kind', 'name', 'place', 'lat', 'lon', 'cost', 'cost_type',
     'result', 'caveat', 'source', 'verified', 'date_checked'];
-  const NATIONAL_COLUMNS = ['layer', 'name', 'result', 'caveat', 'source', 'verified', 'date_checked'];
+  const NATIONAL_COLUMNS = ['section', 'name', 'result', 'caveat', 'source', 'verified', 'date_checked'];
   const BUILDING_COLUMNS = ['name', 'place', 'lat', 'lon', 'type', 'status', 'features', 'certification',
     'cost', 'cost_type', 'design_target', 'measured_result', 'developer', 'caveat', 'source',
     'date_checked', 'verified'];
@@ -40,7 +41,8 @@
     const problems = [];
     const sources = (row.source || '').split(/\s+\|\s+/).filter(Boolean);
 
-    if (!LAYERS.includes(row.layer)) problems.push(`unknown layer "${row.layer}"`);
+    if (!SECTIONS.includes(row.section)) problems.push(`unknown section "${row.section}"`);
+    if (isPlace && !KINDS.includes(row.kind)) problems.push(`unknown kind "${row.kind}"`);
     if (!row.name) problems.push('no name');
     if (!sources.length) problems.push('no source link');
     else if (!sources.every(isWebLink)) problems.push('source is not a web address');
@@ -59,10 +61,10 @@
       }
       if (row.cost && !row.cost_type) entry.cost_type = 'Not stated';
     }
-    if (entry.layer === 'Buildings' && !STAGES.includes(row.status)) {
+    if (entry.kind === 'Building' && !STAGES.includes(row.status)) {
       problems.push(`status must be ${STAGES.join(', ')}`);
     }
-    if (entry.layer === 'Land') {
+    if (entry.kind === 'Land') {
       if (!CATEGORIES.includes(row.category)) problems.push(`category must be ${CATEGORIES.join(', ')}`);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) problems.push('date must look like 2026-12-26');
     }
@@ -112,8 +114,8 @@
   const previewingDrafts = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
     && new URLSearchParams(location.search).get('preview') === 'drafts';
 
-  async function loadApproved(name, columns, layer, adapt) {
-    const read = (path) => loadFile(path, columns, true, { layer }, adapt)
+  async function loadApproved(name, columns, isPlace, extra, adapt) {
+    const read = (path) => loadFile(path, columns, isPlace, extra, adapt)
       .catch((error) => ({ entries: [], warnings: [`${path} could not be loaded: ${error.message}`] }));
     const approved = await read(`data/${name}.csv`);
     if (!previewingDrafts()) return approved;
@@ -124,22 +126,17 @@
 
   // One file failing should not stop the other from showing.
   async function load() {
-    const files = [
-      ['data/places.csv', PLACE_COLUMNS, true],
-      ['data/national.csv', NATIONAL_COLUMNS, false]
-    ];
-    const [places, national, buildings, land] = await Promise.all([...files.map(([path, columns, isPlace]) =>
-      loadFile(path, columns, isPlace).catch((error) => ({
-        entries: [],
-        failed: true,
-        warnings: [`${path} could not be loaded: ${error.message}`]
-      }))
-    ), loadApproved('buildings', BUILDING_COLUMNS, 'Buildings'),
-    loadApproved('land_news', LAND_COLUMNS, 'Land', (row) => ({ ...row, name: row.headline, source: row.sources }))]);
+    const [places, national, buildings, land] = await Promise.all([
+      loadFile('data/places.csv', PLACE_COLUMNS, true)
+        .catch((error) => ({ entries: [], warnings: [`data/places.csv could not be loaded: ${error.message}`] })),
+      loadApproved('national', NATIONAL_COLUMNS, false),
+      loadApproved('buildings', BUILDING_COLUMNS, true, { section: 'Projects', kind: 'Building' }),
+      loadApproved('land_news', LAND_COLUMNS, true, { section: 'Wildlife', kind: 'Land' },
+        (row) => ({ ...row, name: row.headline, source: row.sources }))
+    ]);
     return {
       places: [...places.entries, ...buildings.entries, ...land.entries],
       previewing: previewingDrafts(),
-      placesFailed: Boolean(places.failed),
       national: national.entries,
       warnings: [...places.warnings, ...national.warnings, ...buildings.warnings, ...land.warnings]
     };

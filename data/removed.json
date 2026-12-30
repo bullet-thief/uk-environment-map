@@ -1,0 +1,72 @@
+[
+ {
+  "slug": "goldsmith-street",
+  "name": "Goldsmith Street",
+  "from": "buildings"
+ },
+ {
+  "slug": "sunningdale-gardens",
+  "name": "Sunningdale Gardens",
+  "from": "buildings"
+ },
+ {
+  "slug": "entopia-building",
+  "name": "Entopia Building",
+  "from": "buildings"
+ },
+ {
+  "slug": "st-sidwell-s-point",
+  "name": "St Sidwell's Point",
+  "from": "buildings"
+ },
+ {
+  "slug": "new-cranleigh-leisure-centre",
+  "name": "New Cranleigh leisure centre",
+  "from": "buildings"
+ },
+ {
+  "slug": "willow-house-homes",
+  "name": "Willow House homes",
+  "from": "buildings"
+ },
+ {
+  "slug": "national-grid-agrees-land-deal-for-a-large-substation",
+  "name": "National Grid agrees land deal for a large substation",
+  "from": "land_news"
+ },
+ {
+  "slug": "kao-data-buys-site-for-a-data-centre",
+  "name": "Kao Data buys site for a data centre",
+  "from": "land_news"
+ },
+ {
+  "slug": "tenant-farmers-challenge-how-tulchan-estate-is-being-sold",
+  "name": "Tenant farmers challenge how Tulchan Estate is being sold",
+  "from": "land_news"
+ },
+ {
+  "slug": "plymouth-council-agrees-to-buy-former-airport-land",
+  "name": "Plymouth council agrees to buy former airport land",
+  "from": "land_news"
+ },
+ {
+  "slug": "record-heat-july-2022",
+  "name": "Record heat, July 2022",
+  "from": "places"
+ },
+ {
+  "slug": "storm-babet-flooding-october-2023",
+  "name": "Storm Babet flooding, October 2023",
+  "from": "places"
+ },
+ {
+  "slug": "flooding-december-2015",
+  "name": "Flooding, December 2015",
+  "from": "places"
+ },
+ {
+  "slug": "flash-flood-august-2004",
+  "name": "Flash flood, August 2004",
+  "from": "places"
+ }
+]

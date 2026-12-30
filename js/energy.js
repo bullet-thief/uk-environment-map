@@ -1,5 +1,6 @@
-/* Renewable energy projects from the government's planning database (REPD),
-   shown as their own layer. Nothing is downloaded until the layer is chosen. */
+/* Energy sites from the government's planning database (REPD), shown in the Climate
+   section when asked for. Nothing is downloaded until then. Storage sites and waste
+   plants are in the database too, but are never counted as renewable here. */
 (function () {
   'use strict';
 
@@ -13,10 +14,18 @@
   const GROUPS = {
     wind: ['Wind', ['Wind Onshore', 'Wind Offshore']],
     solar: ['Solar', ['Solar Photovoltaics']],
-    battery: ['Battery storage', ['Battery']],
-    water: ['Hydro and marine', ['Small Hydro', 'Large Hydro', 'Pumped Storage Hydroelectricity', 'Tidal Stream', 'Tidal Lagoon', 'Shoreline Wave']],
-    bio: ['Bioenergy and waste', ['Landfill Gas', 'Anaerobic Digestion', 'Biomass (dedicated)', 'Biomass (co-firing)', 'EfW Incineration', 'Sewage Sludge Digestion', 'Advanced Conversion Technologies']],
-    other: ['Other', []]
+    water: ['Hydro and marine', ['Small Hydro', 'Large Hydro', 'Tidal Stream', 'Tidal Lagoon', 'Shoreline Wave']],
+    bio: ['Bioenergy', ['Landfill Gas', 'Anaerobic Digestion', 'Biomass (dedicated)', 'Biomass (co-firing)', 'Sewage Sludge Digestion']],
+    geothermal: ['Geothermal', ['Geothermal', 'Hot Dry Rocks (HDR)']],
+    storage: ['Batteries and other storage', ['Battery', 'Pumped Storage Hydroelectricity', 'Liquid Air Energy Storage', 'Compressed Air Energy Storage']],
+    waste: ['Waste incinerators and similar', ['EfW Incineration', 'Advanced Conversion Technologies']],
+    other: ['Hydrogen and unknown', []]
+  };
+  // Why these groups are left out of "All renewable generation".
+  const NOT_RENEWABLE = {
+    storage: 'Storage holds electricity made elsewhere. It does not generate any.',
+    waste: 'We group this with plants that make energy from waste, only part of which is biodegradable.',
+    other: 'The database does not say whether its energy comes from a renewable source.'
   };
   const groupOf = (technology) => Object.keys(GROUPS).find((key) => GROUPS[key][1].includes(technology)) || 'other';
   const byId = (id) => document.getElementById(id);
@@ -25,7 +34,7 @@
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
   function connect(app) {
-    const { make, showPanel, closePanel, showMessage } = app;
+    const { make, showPanel, showMessage, closePanel } = app;
     const bar = byId('energy-bar');
     const choice = byId('energy-group');
     const status = byId('energy-status');
@@ -57,6 +66,7 @@
       const facts = make('dl', 'facts');
       facts.append(
         app.fact('Technology', project.technology),
+        ...(NOT_RENEWABLE[project.group] ? [app.fact('Counted as renewable here?', 'No', NOT_RENEWABLE[project.group])] : []),
         app.fact('County or area', [project.area, project.nation].filter(Boolean).join(', ')),
         app.fact('Capacity', project.mw === null ? '' : `${number(project.mw)} MW`),
         app.fact('Operator or applicant', project.operator === null ? 'Not shown: could be a person’s name' : project.operator),
@@ -66,8 +76,9 @@
       return [labels, facts, source(), app.correctionLink(title(project))];
     }
 
-    const matches = () => projects.filter((project) =>
-      (!choice.value || project.group === choice.value)
+    const inGroup = (project) => (choice.value ? project.group === choice.value : !NOT_RENEWABLE[project.group]);
+    const groupName = () => (choice.value ? GROUPS[choice.value][0] : 'Renewable energy');
+    const matches = () => projects.filter((project) => inGroup(project)
       && (status.value === '' || project.status === Number(status.value))
       && words.every((word) => project.search.includes(word)));
 
@@ -88,7 +99,7 @@
         row.append(make('span', '', label));
         list.append(row);
       });
-      box.append(make('p', 'legend-title', 'Renewable energy'), list,
+      box.append(make('p', 'legend-title', `${groupName()} sites`), list,
         make('p', 'legend-note', 'A number is how many projects are there.'));
       return box;
     }
@@ -147,7 +158,7 @@
     function cards(shown) {
       const sorted = [...shown].sort((a, b) => (b.mw || 0) - (a.mw || 0));
       const intro = make('div', 'list-intro');
-      intro.append(make('p', '', `${number(shown.length)} projects, largest first. Copied from the government’s database and not checked by this site.`), source());
+      intro.append(make('p', '', `${number(shown.length)} projects, largest first. Copied from the government’s planning database and not checked by this site. It leaves out small sites, so do not add these up to get a UK total.`), source());
       const list = [intro, ...sorted.slice(0, shownCount).map(card)];
       if (sorted.length > shownCount) {
         const more = make('button', 'solid-button more', `Show ${Math.min(PAGE, sorted.length - shownCount)} more`);
@@ -165,13 +176,13 @@
     }
 
     function render() {
-      if (!data) return { text: 'Loading renewable energy projects…', cards: [] };
+      if (!data) return { text: 'Loading energy sites…', cards: [] };
       const shown = matches();
       draw(shown);
       const unplaced = shown.filter((project) => project.lat === null).length;
       const which = status.value === '' ? '' : ` ${data.statuses[Number(status.value)].toLowerCase()}`;
       return {
-        text: `${number(shown.length)}${which} of ${number(projects.length)} projects${unplaced ? `, ${unplaced} with no map position` : ''}`,
+        text: `${groupName()}: ${number(shown.length)}${which} of ${number(projects.filter(inGroup).length)} projects${unplaced ? `, ${unplaced} with no map position` : ''}`,
         cards: cards(shown)
       };
     }
@@ -181,12 +192,15 @@
       if (!data) { wanted = ref; return; }
       const project = projects.find((item) => item.ref === ref);
       if (!project) { showMessage('That project is not in the current database extract.'); return; }
-      if (status.value !== '' && project.status !== Number(status.value)) { status.value = ''; app.update(); }
+      const hidden = !inGroup(project) || (status.value !== '' && project.status !== Number(status.value));
+      if (!inGroup(project)) choice.value = NOT_RENEWABLE[project.group] ? project.group : '';
+      if (status.value !== '' && project.status !== Number(status.value)) status.value = '';
+      if (hidden) app.update();
       open(project);
       if (app.map && project.lat !== null) app.map.reveal(project.lat, project.lon, 10);
     }
 
-    /* ---------- Turning the layer on and off ---------- */
+    /* ---------- Turning the sites on and off ---------- */
 
     async function load() {
       if (data || loading) return;
@@ -207,8 +221,9 @@
           const option = choice.querySelector(`option[value="${key}"]`);
           option.textContent = `${name} (${number(count)})`;
         });
+        choice.options[0].textContent = `All renewable generation (${number(projects.filter((project) => !NOT_RENEWABLE[project.group]).length)})`;
       } catch (error) {
-        showMessage(`Renewable energy projects could not load: ${error.message}. Choose the layer again to retry.`);
+        showMessage(`Energy sites could not load: ${error.message}. Show them again to retry.`);
       } finally {
         loading = false;
       }
@@ -233,11 +248,11 @@
       // Operational is the starting view; "all" in an address means every status.
       filters: () => ({ group: choice.value, status: status.value === '0' ? '' : status.value || 'all' }),
       set({ group, status: wantedStatus }) {
-        choice.value = Object.hasOwn(GROUPS, group) ? group : '';
+        const key = group === 'battery' ? 'storage' : group; // the name in older links
+        choice.value = Object.hasOwn(GROUPS, key) ? key : '';
         status.value = wantedStatus === 'all' ? '' : (['1', '2'].includes(wantedStatus) ? wantedStatus : '0');
       },
-      filterChanged(layerName) {
-        const wanted = layerName === 'Energy';
+      show(wanted) {
         bar.hidden = !wanted;
         if (wanted === active) return;
         active = wanted;

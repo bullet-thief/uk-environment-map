@@ -88,7 +88,6 @@
     const finder = byId('find-area');
 
     let current = ''; // a key of DATASETS, or '' for none
-    let cameFrom = ''; // the layer filter that switched the shading on, if one did
     let borders = null; // the download of council borders, shared by the datasets
     const loaded = {}; // dataset key -> { info, areas }
 
@@ -502,25 +501,17 @@
       option.value = key;
       return option;
     }));
-    choice.addEventListener('change', () => { cameFrom = ''; choose(choice.value); });
+    choice.addEventListener('change', () => choose(choice.value));
     finder.addEventListener('click', () => (app.openKind() === 'finder' ? closePanel() : showFinder()));
 
-    // Some datasets belong to a layer, so its filter brings them up. That never
-    // replaces a dataset the visitor picked.
-    const BELONGS = { Litter: 'flytipping', Projects: 'grants' };
-    function filterChanged(layerName) {
-      const wanted = BELONGS[layerName];
-      if (wanted && (!current || cameFrom)) {
-        cameFrom = layerName;
-        if (current !== wanted) choose(wanted);
-      } else if (!wanted && cameFrom) {
-        cameFrom = '';
-        choose('');
-      }
+    // The dataset each section opens with. Changing section always brings up its own.
+    const BELONGS = { Pollution: 'flytipping', Climate: 'emissions', Projects: 'grants' };
+    function viewChanged(view) {
+      const wanted = BELONGS[view] || '';
+      if (current !== wanted) choose(wanted);
     }
 
     function clear() {
-      cameFrom = '';
       if (current) choose('');
     }
 
@@ -533,13 +524,13 @@
     }
 
     return {
-      filterChanged,
+      viewChanged,
       clear,
       openArea,
       current: () => current,
       // A choice made by the visitor, or by an address they followed.
-      set: (key) => { cameFrom = ''; return choose(Object.hasOwn(DATASETS, key) ? key : ''); },
-      belongsTo: (layerName) => BELONGS[layerName] || ''
+      set: (key) => choose(Object.hasOwn(DATASETS, key) ? key : ''),
+      belongsTo: (view) => BELONGS[view] || ''
     };
   }
 

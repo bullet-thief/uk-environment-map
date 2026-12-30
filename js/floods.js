@@ -1,5 +1,5 @@
-/* Live flood warnings in England, part of the Weather layer. Nothing is downloaded
-   until that layer is chosen. A failed download must never look like "no floods". */
+/* Live flood warnings in England, part of the Climate section. Nothing is downloaded
+   until that section is chosen. A failed download must never look like "no floods". */
 (function () {
   'use strict';
 
@@ -329,8 +329,8 @@
 
     return {
       openList: showList,
-      filterChanged(layerName) {
-        const wanted = layerName === 'Weather';
+      viewChanged(view) {
+        const wanted = view === 'Climate';
         if (wanted && !isOn) start();
         else if (!wanted && isOn) stop();
       }

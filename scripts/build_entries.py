@@ -1,12 +1,16 @@
 """Makes one plain page for each researched entry, in entries/, and sitemap.xml.
 
 Run it after changing places.csv, buildings.csv or land_news.csv. It reads only
-the approved files, never data/drafts/. The wording matches the side panel
-(js/app.js); if you change one, change the other.
+the approved files, never data/drafts/ or data/archive/. The wording matches the side
+panel (js/app.js); if you change one, change the other.
+
+Entries taken off the site are listed in data/removed.json (address and name only).
+Each keeps a short page saying so, hidden from search engines, so old links still work.
 """
 import csv
 import datetime
 import html
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -17,14 +21,8 @@ OUT = ROOT / 'entries'
 SITE = 'https://bullet-thief.github.io/uk-environment-map/'
 ISSUES = 'https://github.com/bullet-thief/uk-environment-map/issues'
 
-LAYERS = {
-    'Projects': 'Sustainability projects',
-    'Wildlife': 'Wildlife and animal populations',
-    'Weather': 'Weather events and climate effects',
-    'Litter': 'Litter initiatives',
-    'Buildings': 'Sustainable buildings',
-    'Land': 'Land and investment news',
-}
+SECTIONS = ['Wildlife', 'Pollution', 'Climate', 'Projects']
+CATEGORY_LABELS = {'Protection or restoration': 'Land bought or given for nature', 'Disputed': 'Land under threat'}
 STAGES = {'planned': 'Planned', 'under construction': 'Under construction', 'complete': 'Complete'}
 COST_NOTES = {
     'Total': 'This is the total cost.',
@@ -45,8 +43,8 @@ def read(name):
 def entries():
     """In the same order as the site loads them, so the addresses match."""
     found = read('places')
-    found += [{**row, 'layer': 'Buildings'} for row in read('buildings')]
-    found += [{**row, 'layer': 'Land', 'name': row['headline'], 'source': row['sources']}
+    found += [{**row, 'section': 'Projects', 'kind': 'Building'} for row in read('buildings')]
+    found += [{**row, 'section': 'Wildlife', 'kind': 'Land', 'name': row['headline'], 'source': row['sources']}
               for row in read('land_news')]
     used = {}
     for row in found:
@@ -59,7 +57,14 @@ def entries():
         # The site leaves such rows off and warns; here, stop instead of publishing one.
         if not row['name'] or not row['sources'] or not all(s.startswith(('http://', 'https://')) for s in row['sources']):
             raise SystemExit(f'Fix this row first: {row["name"] or row}')
+        if row['section'] not in SECTIONS:
+            raise SystemExit(f'Unknown section "{row["section"]}": {row["name"]}')
     return found
+
+
+def label(row):
+    kind = CATEGORY_LABELS.get(row['category'], row['category']) if row['kind'] == 'Land' else row['kind']
+    return f'{row["section"]} · {kind}'
 
 
 def long_date(text):
@@ -77,7 +82,7 @@ def fact(term, value, note=''):
 
 def facts(row):
     cost = lambda: fact('Cost', row['cost'], COST_NOTES.get(row['cost_type'] or 'Not stated', '') if row['cost'] else '')
-    if row['layer'] == 'Buildings':
+    if row['kind'] == 'Building':
         return [
             fact('Stage', STAGES[row['status']]),
             fact('Type', row['type']),
@@ -88,7 +93,7 @@ def facts(row):
             fact('Measured result', row['measured_result']),
             fact('Developer or client', row['developer']),
         ]
-    if row['layer'] == 'Land':
+    if row['kind'] == 'Land':
         sale = [row['buyer'], row['seller'], row['price']]
         no_sale = all(value.lower().startswith('not a sale') for value in sale)
         area = row['area_ha']
@@ -96,7 +101,7 @@ def facts(row):
             area = f'{float(area):,.3f}'.rstrip('0').rstrip('.') + ' hectares'
         return [
             fact('Date', long_date(row['date'])),
-            fact('Category', row['category']),
+            fact('Category', CATEGORY_LABELS.get(row['category'], row['category'])),
             fact('What happened', row['summary']),
             *([fact('Buyer, seller and price', max(sale, key=len))] if no_sale
               else [fact('Buyer', row['buyer']), fact('Seller', row['seller'])]),
@@ -109,16 +114,17 @@ def facts(row):
     return [cost(), fact('Result', row['result'])]
 
 
-def page(path, title, description, body):
+def page(path, title, description, body, listed=True):
     """`path` is relative to the site's top folder."""
     url = SITE + path
+    robots = '' if listed else '\n  <meta name="robots" content="noindex">'
     return f'''<!DOCTYPE html>
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{e(title)} - UK Environment Map</title>
-  <meta name="description" content="{e(description)}">
+  <meta name="description" content="{e(description)}">{robots}
   <link rel="canonical" href="{e(url)}">
   <meta property="og:title" content="{e(title)}">
   <meta property="og:description" content="{e(description)}">
@@ -142,9 +148,8 @@ def entry_page(row):
         f'<dd><a href="{e(s)}" rel="noopener">{e(re.sub(r"^www[.]", "", urlparse(s).hostname))}'
         f'<span class="visually-hidden"> source for {e(row["name"])}</span></a></dd>' for s in row['sources'])
     checked = row['verified'].lower() == 'yes'
-    layer = LAYERS[row['layer']] + (f' · {row["category"]}' if row['layer'] == 'Land' else '')
     body = f'''    <nav aria-label="Site"><a href="../?entry={row['slug']}">See it on the map</a> · <a href="./">All entries</a></nav>
-    <p class="layer-name">{e(layer)}</p>
+    <p class="layer-name">{e(label(row))}</p>
     <h1>{e(row['name'])}</h1>
     <p class="place">{e(row['place'])}</p>
     <div class="labels"><p class="status{' is-checked' if checked else ''}">{'Checked against the source' if checked else 'Not yet checked'}</p><p class="status is-ours">Hand-researched</p></div>
@@ -155,35 +160,49 @@ def entry_page(row):
       {fact('Last checked', long_date(row['date_checked']))}
     </dl>
     <p class="correction"><a href="{ISSUES}/new?title={quote('Correction: ' + row['name'], safe="!'()*")}" rel="noopener">Report a correction</a></p>'''
-    summary = f'{row["name"]}, {row["place"]}. {layer}: cost, result, caveat and sources.'
+    summary = f'{row["name"]}, {row["place"]}. {label(row)}: cost, result, caveat and sources.'
     return page(f'entries/{row["slug"]}.html', row['name'], summary, body)
+
+
+def removed_page(item):
+    body = f'''    <nav aria-label="Site"><a href="../">Go to the map</a> · <a href="./">All entries</a></nav>
+    <h1>{e(item['name'])}</h1>
+    <p>This entry is no longer on the site. We removed it when we narrowed what the site covers.</p>
+    <p>You can <a href="./">see the entries we still have</a>, or <a href="../">go to the map</a>.</p>'''
+    return page(f'entries/{item["slug"]}.html', item['name'], 'This entry is no longer on the UK Environment Map.', body, listed=False)
 
 
 def index_page(rows):
     parts = ['    <nav aria-label="Site"><a href="../">Back to the map</a></nav>', '    <h1>All researched entries</h1>']
-    for layer, label in LAYERS.items():
+    for section in SECTIONS:
         links = ''.join(f'<li><a href="{r["slug"]}.html">{e(r["name"])}</a>, {e(r["place"])}</li>'
-                        for r in rows if r['layer'] == layer)
+                        for r in rows if r['section'] == section)
         if links:
-            parts.append(f'    <h2>{e(label)}</h2>\n    <ul>{links}</ul>')
+            parts.append(f'    <h2>{e(section)}</h2>\n    <ul>{links}</ul>')
     return page('entries/', 'All researched entries',
-                'Environmental projects, buildings and land news around the UK, each with its sources.',
+                'Researched wildlife, land and local projects around the UK, each with its result, caveat and sources.',
                 '\n'.join(parts))
 
 
 def main():
     rows = entries()
+    removed = json.loads((ROOT / 'data' / 'removed.json').read_text('utf-8'))
+    clash = {r['slug'] for r in rows} & {r['slug'] for r in removed}
+    if clash:
+        raise SystemExit(f'On the site and in removed.json: {clash}')
     OUT.mkdir(exist_ok=True)
     for old in OUT.glob('*.html'):
         old.unlink()
     for row in rows:
         (OUT / f'{row["slug"]}.html').write_text(entry_page(row), encoding='utf-8')
+    for item in removed:
+        (OUT / f'{item["slug"]}.html').write_text(removed_page(item), encoding='utf-8')
     (OUT / 'index.html').write_text(index_page(rows), encoding='utf-8')
     paths = ['', 'sources.html', 'corrections.html', 'entries/'] + [f'entries/{r["slug"]}.html' for r in rows]
     (ROOT / 'sitemap.xml').write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + ''.join(f'  <url><loc>{SITE}{p}</loc></url>\n' for p in paths) + '</urlset>\n', encoding='utf-8')
-    print(f'{len(rows)} entry pages written')
+    print(f'{len(rows)} entry pages and {len(removed)} "no longer here" pages written')
 
 
 if __name__ == '__main__':

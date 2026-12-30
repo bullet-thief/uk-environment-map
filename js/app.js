@@ -5,23 +5,39 @@
   const NOT_FOUND = 'Not found';
 
   // Shapes are drawn in a 24 x 24 box. Colours live in styles.css.
-  const LAYERS = {
-    Projects: { short: 'Projects', label: 'Sustainability projects', shape: '<circle cx="12" cy="12" r="9"/>' },
-    Wildlife: { short: 'Wildlife', label: 'Wildlife and animal populations', shape: '<path d="M12 1.5 22.5 12 12 22.5 1.5 12Z"/>' },
-    Weather: { short: 'Weather', label: 'Weather events and climate effects', shape: '<path d="M12 2.5 22.5 21h-21Z"/>' },
-    Litter: { short: 'Litter', label: 'Litter initiatives', shape: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>' },
-    Buildings: { short: 'Buildings', label: 'Sustainable buildings', shape: '<path d="M12 2 22 10v12H2V10Z"/>' },
-    Land: { short: 'Land', label: 'Land and investment news', shape: '' },
-    Energy: { short: 'Energy', label: 'Renewable energy projects', shape: '<path d="M13 1 3 14h7l-2 9 13-15h-8Z"/>' }
+  // `map` says what a section shows when it has no researched places.
+  const SQUARE = '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>';
+  const SECTIONS = {
+    Wildlife: { shape: '<path d="M12 1.5 22.5 12 12 22.5 1.5 12Z"/>' },
+    Pollution: { shape: SQUARE, map: 'The map shows fly-tipping in England.' },
+    Climate: { shape: '<path d="M12 2.5 22.5 21h-21Z"/>', map: 'The map shows emissions per person, and flood warnings in England.' },
+    Projects: { shape: '<circle cx="12" cy="12" r="9"/>' }
   };
 
-  // Every category gets the same size and colour. Only the shape differs.
+  // Entries that do not use their section's own symbol.
+  const KINDS = {
+    'Litter initiative': { look: 'Litter', shape: SQUARE },
+    Building: { look: 'Buildings', shape: '<path d="M12 2 22 10v12H2V10Z"/>' },
+    Land: { look: 'Land' } // the shape comes from its category
+  };
+
+  // Addresses from before the four sections: [section, whether energy sites were on].
+  const OLD_LAYERS = {
+    projects: ['Projects'], buildings: ['Projects'], wildlife: ['Wildlife'], land: ['Wildlife'],
+    litter: ['Pollution'], weather: ['Climate'], energy: ['Climate', true]
+  };
+
+  // Every land category gets the same size and colour. Only the shape differs.
   const CATEGORIES = {
     'Protection or restoration': '<path d="M7 3h10l5.5 9L17 21H7L1.5 12Z"/>',
     'Development or extraction': '<path d="M8.5 2h7v6.500H22v7h-6.500V22h-7v-6.500H2v-7h6.500Z"/>',
     'Disputed': '<path d="M2 3l10 7 10-7v18l-10-7-10 7Z"/>',
     'Purpose not stated': '<path d="M2 18a10 11 0 0 1 20 0Z"/>'
   };
+
+  // How the categories are shown. Must match build_entries.py.
+  const CATEGORY_LABELS = { 'Protection or restoration': 'Land bought or given for nature', Disputed: 'Land under threat' };
+  const categoryLabel = (name) => CATEGORY_LABELS[name] || name;
 
   // Where "Report a correction" goes.
   const ISSUES_URL = 'https://github.com/bullet-thief/uk-environment-map/issues';
@@ -48,9 +64,11 @@
   let floods = null; // live warnings, from floods.js
   let climate = null; // region charts, from climate.js
   let sightings = null; // species squares, from sightings.js
-  let energy = null; // renewable energy projects, from energy.js
+  let energy = null; // energy sites, from energy.js
+  let renewables = null; // the UK trend, from renewables.js
   let data = { places: [], national: [] };
-  let layerFilter = null; // a key of LAYERS, or null for all
+  let section = null; // a key of SECTIONS, or null for all
+  let sites = false; // Climate only: showing energy sites instead of emissions and floods
   let category = null; // a land news category, or null for all
   let openPanel = null; // { kind, id, opener, url, onClose } while the panel is open
   let applying = false; // true while an address is being followed, so it is not rewritten
@@ -66,19 +84,18 @@
     return node;
   }
 
-  // Only ever receives a known layer and category, so no CSV text reaches innerHTML.
-  function symbol(layer, kind) {
-    // Land news has no single shape on the map, so its own symbol shows all four.
-    const shape = Object.hasOwn(CATEGORIES, kind) ? CATEGORIES[kind]
-      : layer === 'Land'
-        ? Object.values(CATEGORIES).map((path, index) => `<g transform="translate(${(index % 2) * 13} ${Math.floor(index / 2) * 13}) scale(0.46)">${path}</g>`).join('')
-        : LAYERS[layer].shape;
-    return `<svg class="symbol layer-${layer}" viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
+  // data.js only lets known sections, kinds and categories through, so no CSV text reaches innerHTML.
+  function symbol({ section: name, kind, category: type }) {
+    const own = KINDS[kind] || {};
+    return `<svg class="symbol layer-${own.look || name}" viewBox="0 0 24 24" aria-hidden="true">${CATEGORIES[type] || own.shape || SECTIONS[name].shape}</svg>`;
   }
 
-  function fillLayerName(node, layer, kind) {
-    node.innerHTML = symbol(layer, kind);
-    node.append(make('span', '', kind ? `${LAYERS[layer].label} · ${kind}` : LAYERS[layer].label));
+  // What an entry is, in a few words. UK-wide figures have no kind.
+  const kindLabel = (entry) => (entry.kind === 'Land' ? categoryLabel(entry.category) : entry.kind);
+
+  function fillLabel(node, entry) {
+    node.innerHTML = symbol(entry);
+    node.append(make('span', '', [entry.section, kindLabel(entry)].filter(Boolean).join(' · ')));
     return node;
   }
 
@@ -156,7 +173,7 @@
     const noSale = sale.every((value) => /^not a sale/i.test(value));
     return [
       fact('Date', longDate(entry.date)),
-      fact('Category', entry.category),
+      fact('Category', categoryLabel(entry.category)),
       fact('What happened', entry.summary),
       ...(noSale
         ? [fact('Buyer, seller and price', [...sale].sort((a, b) => b.length - a.length)[0])]
@@ -175,9 +192,9 @@
     status.classList.toggle('is-checked', entry.verified);
 
     const facts = make('dl', 'facts');
-    if (entry.layer === 'Buildings' && entry.status) {
+    if (entry.kind === 'Building') {
       facts.append(...buildingFacts(entry));
-    } else if (entry.layer === 'Land') {
+    } else if (entry.kind === 'Land') {
       facts.append(...landFacts(entry));
     } else {
       // Only map entries have a cost column.
@@ -195,7 +212,7 @@
 
   function card(entry, headingTag) {
     const article = make('article', 'card');
-    article.append(fillLayerName(make('p', 'layer-name'), entry.layer, entry.category));
+    article.append(fillLabel(make('p', 'layer-name'), entry));
     article.append(make(headingTag, '', entry.name));
     if (entry.place) article.append(make('p', 'place', entry.place));
     article.append(...details(entry));
@@ -248,14 +265,14 @@
   }
 
   // onShown runs once the panel is in place; onClose when it closes or is replaced.
-  function showPanel({ kind, title, layer, category: subtype, content, id, at, opener, url, onShown, onClose }) {
+  function showPanel({ kind, title, label, content, id, at, opener, url, onShown, onClose }) {
     if (openPanel && openPanel.onClose) openPanel.onClose();
     // Closing should return to the whole UK if that is what was showing before.
     const wasHome = openPanel ? openPanel.wasHome : Boolean(map && map.isHome());
     openPanel = { kind, id, opener: opener || document.activeElement, url, onClose, wasHome };
 
     byId('panel-layer').replaceChildren();
-    if (layer) fillLayerName(byId('panel-layer'), layer, subtype);
+    if (label) fillLabel(byId('panel-layer'), label);
     byId('panel-title').textContent = title;
     byId('panel-body').replaceChildren(...content);
     byId('open-national').setAttribute('aria-expanded', String(kind === 'national'));
@@ -304,8 +321,7 @@
     showPanel({
       kind: 'entry',
       title: entry.name,
-      layer: entry.layer,
-      category: entry.category,
+      label: entry,
       id: entry.id,
       at: [entry.lat, entry.lon],
       url: { entry: entry.id },
@@ -318,12 +334,12 @@
   }
 
   function nationalContent() {
-    const entries = data.national.filter((entry) => !layerFilter || entry.layer === layerFilter);
-    const scope = layerFilter
-      ? `Showing one layer: ${LAYERS[layerFilter].label.toLowerCase()}.`
+    const entries = data.national.filter((entry) => !section || entry.section === section);
+    const scope = section
+      ? `Showing one section: ${section}.`
       : 'These figures cover the whole UK or one or more of its nations, so they are not on the map.';
     const content = [make('p', 'panel-intro', scope)];
-    if (!entries.length) content.push(make('p', '', 'There are no UK-wide figures for this layer yet.'));
+    if (!entries.length) content.push(make('p', '', 'There are no UK-wide figures for this section yet.'));
     return [...content, ...entries.map((entry) => card(entry, 'h3'))];
   }
 
@@ -358,29 +374,26 @@
   // Ignores capitals and accents.
   const simplify = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  function matchingPlaces() {
-    const words = simplify(byId('search').value).split(/\s+/).filter(Boolean);
-    return data.places.filter((entry) => {
-      const text = simplify(`${entry.name} ${entry.place}`);
-      return (!layerFilter || entry.layer === layerFilter)
+  const searchWords = () => simplify(byId('search').value).split(/\s+/).filter(Boolean);
+  function matching(entries) {
+    const words = searchWords();
+    return entries.filter((entry) => {
+      const text = simplify(`${entry.name} ${entry.place || ''}`);
+      return (!section || entry.section === section)
         && (!category || entry.category === category) && words.every((word) => text.includes(word));
     });
   }
+  const matchingPlaces = () => matching(data.places);
 
   function describeResults(count) {
     const action = byId('results-action');
-    const layerIsEmpty = layerFilter && !data.places.some((entry) => entry.layer === layerFilter);
-    const isFiltered = Boolean(layerFilter || category || byId('search').value.trim());
+    const isEmpty = section && !data.places.some((entry) => entry.section === section);
+    const isFiltered = Boolean(section || category || byId('search').value.trim());
     let text = `${count} of ${data.places.length} researched places`;
     action.hidden = true;
 
-    if (layerIsEmpty) {
-      text = 'No places in this layer yet.';
-      if (data.national.some((entry) => entry.layer === layerFilter)) {
-        action.textContent = 'See the UK-wide figures';
-        action.onclick = showNational;
-        action.hidden = false;
-      }
+    if (isEmpty) {
+      text = `No single places are listed under ${section}. ${byId('list').hidden ? SECTIONS[section].map : 'The list shows UK-wide figures.'}`;
     } else if (isFiltered) {
       if (!count) text = 'No places match.';
       action.textContent = 'Show all places';
@@ -392,23 +405,40 @@
 
   function showAll() {
     byId('search').value = '';
-    setLayer(null);
+    setSection(null);
     byId('search').focus();
   }
 
   // Researched markers can be hidden while areas are shaded.
   const markersWanted = () => !(shading.current() && !byId('show-markers').checked);
 
+  // Which symbol means what, for the places on the map now.
+  function placesKey(entries) {
+    if (!entries.length) return null;
+    const box = make('div');
+    const list = make('ul');
+    const kinds = new Map(entries.map((entry) => [kindLabel(entry), entry]));
+    [...kinds].sort(([a], [b]) => a.localeCompare(b)).forEach(([label, entry]) => {
+      const row = make('li');
+      row.innerHTML = symbol(entry);
+      row.append(make('span', '', label));
+      list.append(row);
+    });
+    box.append(make('p', 'legend-title', 'Researched places'), list);
+    return box;
+  }
+
   function drawPlaces(matches) {
     if (!map) return;
+    setLegend('places', placesKey(markersWanted() ? matches : []));
     map.points('places', (markersWanted() ? matches : []).map((entry) => ({
       id: entry.id,
       lat: entry.lat,
       lon: entry.lon,
       entry,
       cls: 'pin-place',
-      icon: symbol(entry.layer, entry.category),
-      label: `${entry.name}, ${entry.place}. ${LAYERS[entry.layer].label}${entry.category ? `, ${entry.category}` : ''}`,
+      icon: symbol(entry),
+      label: `${entry.name}, ${entry.place}. ${entry.section}, ${kindLabel(entry)}`,
       title: `${entry.name}, ${entry.place}`
     })), {
       radius: 34,
@@ -422,20 +452,22 @@
     });
   }
 
-  // Search and layer filters apply to the map and the list together.
+  // Search and the chosen section apply to the map and the list together.
   function update() {
     const matches = matchingPlaces();
     drawPlaces(matches);
-    if (layerFilter === 'Energy') {
-      // That layer comes from its own file, so it writes its own list and count.
-      const shown = energy.search(simplify(byId('search').value).split(/\s+/).filter(Boolean));
+    if (sites) {
+      // Energy sites come from their own file, so they write their own list and count.
+      const shown = energy.search(searchWords());
       byId('list').replaceChildren(...shown.cards);
       byId('results').textContent = shown.text;
       byId('results-action').textContent = 'Show all places';
       byId('results-action').onclick = showAll;
       byId('results-action').hidden = false;
     } else {
-      byId('list').replaceChildren(...matches.map((entry) => card(entry, 'h2')));
+      // A section's list leads with its UK-wide figures.
+      const figures = section && !category ? matching(data.national) : [];
+      byId('list').replaceChildren(...[...figures, ...matches].map((entry) => card(entry, 'h2')));
       describeResults(matches.length);
     }
   }
@@ -448,12 +480,13 @@
   }
 
   function drawCategories() {
-    const buttons = ['', ...Object.keys(CATEGORIES)].map((name) => {
+    const used = Object.keys(CATEGORIES).filter((name) => data.places.some((entry) => entry.category === name));
+    const buttons = ['', ...used].map((name) => {
       const button = make('button');
       button.type = 'button';
       button.dataset.category = name;
-      if (name) button.innerHTML = symbol('Land', name);
-      button.append(make('span', '', name || 'All land news'));
+      if (name) button.innerHTML = symbol({ section: 'Wildlife', kind: 'Land', category: name });
+      button.append(make('span', '', name ? categoryLabel(name) : 'All wildlife and land places'));
       button.addEventListener('click', () => {
         setCategory(name || null);
         update();
@@ -464,42 +497,55 @@
     byId('land-bar').replaceChildren(...buttons);
   }
 
-  function setLayer(layer) {
-    layerFilter = layer;
+  // The section's UK-wide figures, shown first because they are the overall picture.
+  function drawLead() {
+    const figures = section ? data.national.filter((entry) => entry.section === section) : [];
+    byId('lead').hidden = !figures.length || sites;
+    byId('lead').replaceChildren(make('h2', '', 'The bigger picture'), ...figures.map((entry) => {
+      const button = make('button', 'text-button');
+      button.type = 'button';
+      button.append(make('strong', '', entry.name), `: ${entry.result}`);
+      button.addEventListener('click', showNational);
+      return button;
+    }));
+  }
+
+  // What the map is for: a section, 'Sites' for energy sites, or null for everything.
+  const currentView = () => (sites ? 'Sites' : section);
+
+  function setSection(name, { energySites = false, keepShading = false } = {}) {
+    section = name;
+    sites = energySites && name === 'Climate';
     setCategory(null);
-    byId('land-bar').hidden = layer !== 'Land';
-    byId('filters').querySelectorAll('.theme button').forEach((button) => {
-      button.setAttribute('aria-pressed', String((button.dataset.layer || null) === layer));
+    byId('land-bar').hidden = section !== 'Wildlife';
+    byId('climate-bar').hidden = section !== 'Climate';
+    byId('sites-toggle').textContent = sites ? 'Back to emissions and flood warnings' : 'Show renewable energy sites';
+    byId('sections').querySelectorAll('button').forEach((button) => {
+      button.setAttribute('aria-pressed', String((button.dataset.section || null) === section));
     });
     if (openPanel && ['entry', 'stack'].includes(openPanel.kind)) closePanel({ returnFocus: false });
-    energy.filterChanged(layer);
+    drawLead();
+    energy.show(sites);
     update();
-    shading.filterChanged(layer);
-    floods.filterChanged(layer);
-    climate.filterChanged(layer);
-    sightings.filterChanged(layer);
+    if (!keepShading) shading.viewChanged(currentView());
+    floods.viewChanged(currentView());
+    climate.sectionChanged(section);
+    renewables.sectionChanged(section);
+    sightings.sectionChanged(section);
     if (openPanel && openPanel.kind === 'national') byId('panel-body').replaceChildren(...nationalContent());
     writeUrl();
   }
 
-  // The filter buttons double as the map legend.
-  function drawFilters() {
-    byId('filters').querySelectorAll('.theme').forEach((theme) => {
-      const layers = theme.dataset.layers ? theme.dataset.layers.split(' ') : [''];
-      theme.replaceChildren(...layers.map((layer) => {
-        const button = make('button');
-        button.type = 'button';
-        button.dataset.layer = layer;
-        if (layer) {
-          button.innerHTML = symbol(layer);
-          button.append(make('span', '', LAYERS[layer].label));
-        } else {
-          button.append(make('span', '', 'All researched places'));
-        }
-        button.addEventListener('click', () => setLayer(layer || null));
-        return button;
-      }));
-    });
+  function drawSections() {
+    byId('sections').replaceChildren(...['', ...Object.keys(SECTIONS)].map((name) => {
+      const button = make('button');
+      button.type = 'button';
+      button.dataset.section = name;
+      if (name) button.innerHTML = symbol({ section: name });
+      button.append(make('span', '', name || 'All researched places'));
+      button.addEventListener('click', () => setSection(name || null));
+      return button;
+    }));
     drawCategories();
   }
 
@@ -512,6 +558,7 @@
     document.body.classList.toggle('is-list', isList);
     byId('view-map').setAttribute('aria-pressed', String(!isList));
     byId('view-list').setAttribute('aria-pressed', String(isList));
+    if (!sites) describeResults(matchingPlaces().length);
     writeUrl();
   }
 
@@ -559,14 +606,15 @@
     const old = new URLSearchParams(location.search);
     if (old.has('preview')) query.set('preview', old.get('preview'));
     const add = (name, value) => { if (value) query.set(name, value); };
-    add('layer', layerFilter && layerFilter.toLowerCase());
+    add('section', section && section.toLowerCase());
+    if (sites) add('sites', 'on');
     add('category', category && slug(category));
     add('q', byId('search').value.trim());
     add('view', byId('list').hidden ? '' : 'list');
     const shade = shading.current();
-    add('shade', shade || (shading.belongsTo(layerFilter) ? 'none' : ''));
+    add('shade', shade || (shading.belongsTo(currentView()) ? 'none' : ''));
     if (shade && !byId('show-markers').checked) add('markers', 'off');
-    if (layerFilter === 'Energy') {
+    if (sites) {
       const filters = energy.filters();
       add('group', filters.group);
       add('status', filters.status);
@@ -585,34 +633,50 @@
     history[push && openPanel && openPanel.url ? 'pushState' : 'replaceState'](null, '', next);
   }
 
+  // An old link to an entry that was taken off the site on purpose says so.
+  async function explainMissing(id) {
+    let removed = [];
+    try {
+      const response = await fetch('data/removed.json');
+      if (response.ok) removed = await response.json();
+    } catch (error) { /* the general message below still helps */ }
+    const found = removed.find((item) => item.slug === id);
+    showMessage(found
+      ? `“${found.name}” is no longer on this site. We removed it when we narrowed what the site covers.`
+      : 'That entry is not on the site. It may have been renamed or removed. Search for it by name.');
+  }
+
   async function applyUrl() {
     const query = new URLSearchParams(location.search);
     const get = (name) => query.get(name) || '';
     applying = true;
     try {
       closePanel({ returnFocus: false });
-      const layer = Object.keys(LAYERS).find((key) => key.toLowerCase() === get('layer')) || null;
+      const old = get('layer').toLowerCase();
+      const [older, olderSites] = Object.hasOwn(OLD_LAYERS, old) ? OLD_LAYERS[old] : [];
+      const wantedSection = Object.keys(SECTIONS).find((key) => key.toLowerCase() === get('section').toLowerCase()) || older || null;
       byId('search').value = get('q');
       byId('show-markers').checked = get('markers') !== 'off';
       energy.set({ group: get('group'), status: get('status') });
-      setLayer(layer);
+      setSection(wantedSection, { energySites: Boolean(get('sites') || olderSites || get('energy')) });
       const wanted = Object.keys(CATEGORIES).find((name) => slug(name) === get('category'));
-      if (wanted && layer === 'Land') { setCategory(wanted); update(); }
+      if (wanted && section === 'Wildlife') { setCategory(wanted); update(); }
       setView(get('view') === 'list' || !map ? 'list' : 'map');
       if (get('shade')) await shading.set(get('shade'));
-      if (get('species') && layer === 'Wildlife') await sightings.set(get('species'));
+      if (get('species') && section === 'Wildlife') await sightings.set(get('species'));
       if (get('entry')) {
         const entry = data.places.find((item) => item.id === get('entry'));
         if (entry) {
           showEntry(entry);
           if (map) map.reveal(entry.lat, entry.lon, 9);
-        } else showMessage('That entry is not on the site. It may have been renamed or removed. Search for it by name.');
-      } else if (get('energy') && layer === 'Energy') energy.open(get('energy'));
+        } else await explainMissing(get('entry'));
+      } else if (get('energy') && sites) energy.open(get('energy'));
       else if (get('area')) await shading.openArea(get('area'));
       else if (get('panel') === 'national') showNational();
       else if (get('panel') === 'about') showAbout();
-      else if (get('panel') === 'climate' && layer === 'Weather') await climate.open();
-      else if (get('panel') === 'floods' && layer === 'Weather') floods.openList();
+      else if (get('panel') === 'climate' && section === 'Climate') await climate.open();
+      else if (get('panel') === 'renewables' && section === 'Climate') await renewables.open();
+      else if (get('panel') === 'floods' && section === 'Climate' && !sites) floods.openList();
     } finally {
       applying = false;
       writeUrl();
@@ -654,7 +718,7 @@
       clearShading: () => shading.clear(),
       clearSightings() {
         if (sightings) sightings.clear();
-        if (layerFilter === 'Energy') setLayer(null); // its markers would cover the shaded areas
+        if (sites) setSection(section, { keepShading: true }); // its markers would cover the shaded areas
       },
       // A module changed what is shown.
       changed() {
@@ -674,6 +738,8 @@
     climate = EnvClimate.connect(shared);
     sightings = EnvSightings.connect(shared);
     energy = EnvEnergy.connect(shared);
+    renewables = EnvRenewables.connect(shared);
+    byId('sites-toggle').addEventListener('click', () => setSection('Climate', { energySites: !sites }));
     window.addEventListener('popstate', applyUrl);
     document.addEventListener('keydown', (event) => {
       // In the search box, Escape clears the text instead.
@@ -704,7 +770,7 @@
       entry.id = used.get(base) > 1 ? `${base}-${used.get(base)}` : base;
     });
 
-    drawFilters();
+    drawSections();
     connectControls();
     drawCredits();
     byId('actions').hidden = false;
