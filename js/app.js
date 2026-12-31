@@ -10,7 +10,7 @@
   const SECTIONS = {
     Wildlife: { shape: '<path d="M12 1.5 22.5 12 12 22.5 1.5 12Z"/>' },
     Pollution: { shape: SQUARE, map: 'Fly-tipping in England' },
-    Climate: { shape: '<path d="M12 2.5 22.5 21h-21Z"/>', map: 'Emissions per person, and flood warnings in England' },
+    Climate: { shape: '<path d="M12 2.5 22.5 21h-21Z"/>', map: 'Emissions per person.' },
     Projects: { shape: '<circle cx="12" cy="12" r="9"/>' }
   };
 
@@ -400,7 +400,9 @@
     if (!section && (!byId('list').hidden || !shading.current())) text = `All ${count(data.places.length, 'researched place')}`;
     byId('results-action').hidden = !section;
     if (isEmpty) {
-      const onMap = shading.current() && byId('list').hidden && SECTIONS[section].map;
+      const parts = byId('list').hidden && shading.current() ? [SECTIONS[section].map] : [];
+      if (byId('list').hidden && section === 'Climate' && floods) parts.push(floods.caption());
+      const onMap = parts.join(' ');
       text = onMap || `No single places are listed under ${section}.${byId('list').hidden ? '' : ' The list shows UK-wide figures.'}`;
     }
     if (byId('results').textContent !== text) byId('results').textContent = text;
@@ -824,6 +826,8 @@
       // Area shading and species squares take turns on the map.
       clearShading: () => shading.clear(),
       clearSightings: () => { if (sightings) sightings.clear(); },
+      // Live flood warnings loaded or failed.
+      recaption() { if (started && !sites) describeResults(matchingPlaces().length); },
       // A module changed what is shown.
       changed() {
         if (!shading) return;

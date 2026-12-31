@@ -16,7 +16,7 @@
   };
   const MEASURES = {
     temperature: { title: 'Average temperature', unit: '°C', places: 2, className: 'line-area' },
-    rainfall: { title: 'Total rainfall', unit: 'mm', places: 1, className: 'line-average' }
+    rainfall: { title: 'Total rainfall', unit: 'mm', places: 1, className: 'line-area' }
   };
   const byId = (id) => document.getElementById(id);
   const isKnown = (value) => value !== null && value !== undefined;
@@ -78,7 +78,7 @@
       });
       draw('path', { class: measure.className, d: path });
       const guide = draw('line', { class: 'guide', y1: plot.top, y2: plot.bottom });
-      const dot = draw('circle', { class: key === 'temperature' ? 'dot-area' : 'dot-average', r: 4 });
+      const dot = draw('circle', { class: 'dot-area', r: 4 });
 
       // The newest figure, until the reader points at another year.
       const readout = make('p', 'chart-key');

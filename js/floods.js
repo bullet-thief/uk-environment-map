@@ -92,6 +92,15 @@
         : `${text}. ${updated ? 'Feed updated' : 'Checked'} ${asOf()}.`;
     }
 
+    // For the line above the map. On phones the full status is below the map, so a
+    // failed check has to be said here too.
+    function caption() {
+      if (failed && !warnings) return 'Flood warnings could not load. This does not mean there are none.';
+      if (failed) return 'Flood warnings may be out of date.';
+      if (!warnings) return 'Checking flood warnings…';
+      return warnings.length ? 'Flood warnings in England.' : 'No flood warnings in England now.';
+    }
+
     function credit() {
       return make('p', 'panel-note', `${CREDIT.replace('Flood warnings: this', 'This')}. Open Government Licence v3.0. England only: Scotland, Wales and Northern Ireland run their own flood services.`);
     }
@@ -260,6 +269,7 @@
     function render() {
       const text = summary();
       if (status.textContent !== text) status.textContent = text;
+      app.recaption();
       drawMarkers();
       const kind = app.openKind();
       if (kind === 'floods') replaceBody(listContent());
@@ -329,6 +339,7 @@
     });
 
     return {
+      caption,
       openList: showList,
       viewChanged(view) {
         const wanted = view === 'Climate';

@@ -314,7 +314,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 
 .credits { flex: none; display: flex; flex-wrap: wrap; gap: 0 0.9rem; max-height: 3.4rem; overflow-y: auto; padding: 0.25rem 1.1rem; color: var(--ink-soft); background: var(--paper); font-size: 0.74rem; line-height: 1.4; }
 
-.nation-name, .city-name { pointer-events: none; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; white-space: nowrap; }
+.nation-name, .city-name { pointer-events: none; color: var(--ink); text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 4px #fff; white-space: nowrap; }
 .nation-name { margin-top: -0.4rem; font-size: 1rem; font-weight: 600; }
 .city-name { font-size: 0.8rem; }
 .city-name::before { content: "• "; }
