@@ -63,10 +63,13 @@
   let sightings = null; // species squares, from sightings.js
   let energy = null; // energy sites, from energy.js
   let renewables = null; // the UK renewables trend, from renewables.js
+  let trends = null; // UK species trends, from trends.js
+  let sewage = null; // storm overflows, from sewage.js
   let search = null; // the search box, from search.js
   let data = { places: [], national: [] };
   let section = null; // a key of SECTIONS, or null for all
   let sites = false; // Climate only: showing energy sites instead of emissions and floods
+  let water = ''; // Pollution only: '' for fly-tipping, 'council', 'sites' or 'live' for sewage
   let category = null; // a land news category, or null for all
   let openPanel = null; // { kind, id, opener, url, onClose } while the panel is open
   let applying = false; // true while an address is being followed, so it is not rewritten
@@ -387,6 +390,9 @@
   // Ignores capitals and accents.
   const simplify = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+  // Energy sites and storm overflows replace the researched places in the list.
+  const ownList = () => sites || ['sites', 'live'].includes(water);
+
   const matching = (entries) => entries.filter((entry) => (!section || entry.section === section)
     && (!category || entry.category === category));
   const matchingPlaces = () => matching(data.places);
@@ -400,7 +406,8 @@
     if (!section && (!byId('list').hidden || !shading.current())) text = `All ${count(data.places.length, 'researched place')}`;
     byId('results-action').hidden = !section;
     if (isEmpty) {
-      const parts = byId('list').hidden && shading.current() ? [SECTIONS[section].map] : [];
+      const shows = water === 'council' ? 'Sewage spills per storm overflow in England' : SECTIONS[section].map;
+      const parts = byId('list').hidden && shading.current() ? [shows] : [];
       if (byId('list').hidden && section === 'Climate' && floods) parts.push(floods.caption());
       const onMap = parts.join(' ');
       text = onMap || `No single places are listed under ${section}.${byId('list').hidden ? '' : ' The list shows UK-wide figures.'}`;
@@ -469,9 +476,9 @@
   function update() {
     const matches = matchingPlaces();
     drawPlaces(matches);
-    if (sites) {
-      // Energy sites come from their own file, so they write their own list and count.
-      const shown = energy.render();
+    if (ownList()) {
+      // Energy sites and overflows come from their own files, so they write their own list and count.
+      const shown = sites ? energy.render() : sewage.render();
       byId('list').replaceChildren(...shown.cards);
       byId('results').textContent = shown.text;
       byId('results-action').hidden = false;
@@ -511,7 +518,7 @@
   // The section's UK-wide figures, shown first because they are the overall picture.
   function drawLead() {
     const figures = section ? data.national.filter((entry) => entry.section === section) : [];
-    byId('lead').hidden = !figures.length || sites;
+    byId('lead').hidden = !figures.length || ownList();
     byId('lead').replaceChildren(make('h2', '', 'The bigger picture'), ...figures.map((entry) => {
       const button = make('button');
       button.type = 'button';
@@ -521,12 +528,17 @@
     }));
   }
 
-  // What the map is for: a section, 'Sites' for energy sites, or null for everything.
-  const currentView = () => (sites ? 'Sites' : section);
+  // What the map is for: a section, one of the maps inside it, or null for everything.
+  const currentView = () => {
+    if (sites) return 'Sites';
+    if (water) return water === 'council' ? 'Sewage' : 'Overflows';
+    return section;
+  };
 
-  function setSection(name, { energySites = false } = {}) {
+  function setSection(name, { energySites = false, sewageMap = '' } = {}) {
     section = name;
     sites = energySites && name === 'Climate';
+    water = name === 'Pollution' ? sewageMap : '';
     setCategory(null);
     document.body.classList.toggle('in-section', Boolean(section));
     byId('headlines').hidden = Boolean(section);
@@ -538,6 +550,10 @@
     byId('climate-map').hidden = section !== 'Climate';
     byId('show-emissions').setAttribute('aria-pressed', String(!sites));
     byId('show-sites').setAttribute('aria-pressed', String(sites));
+    byId('pollution-map').hidden = section !== 'Pollution';
+    byId('pollution-map').querySelectorAll('button').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.water === water));
+    });
     byId('map-bar').hidden = !shading.belongsTo(section);
     byId('sections').querySelectorAll('a').forEach((link) => {
       if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
@@ -546,12 +562,14 @@
     if (openPanel && ['entry', 'stack'].includes(openPanel.kind)) closePanel({ returnFocus: false });
     drawLead();
     energy.show(sites);
+    sewage.show(['sites', 'live'].includes(water) ? water : '');
     update();
     shading.viewChanged(currentView());
     floods.viewChanged(currentView());
     climate.sectionChanged(section);
     renewables.sectionChanged(section);
     sightings.sectionChanged(section);
+    trends.sectionChanged(section);
     if (openPanel && openPanel.kind === 'national') byId('panel-body').replaceChildren(...nationalContent());
     writeUrl();
   }
@@ -572,7 +590,7 @@
     document.body.classList.toggle('is-list', isList);
     byId('view-map').setAttribute('aria-pressed', String(!isList));
     byId('view-list').setAttribute('aria-pressed', String(isList));
-    if (!sites) describeResults(matchingPlaces().length);
+    if (!ownList()) describeResults(matchingPlaces().length);
     writeUrl();
   }
 
@@ -692,6 +710,7 @@
     const add = (name, value) => { if (value) query.set(name, value); };
     add('section', section && section.toLowerCase());
     if (sites) add('sites', 'on');
+    add('sewage', water);
     add('category', category && slug(category));
     const words = byId('search').value.trim();
     if (!EnvFind.hasPostcode(words)) add('q', words); // a postcode never goes in the address
@@ -755,6 +774,7 @@
       const oldSites = Boolean(get('sites') || olderSites || get('energy'));
       let wantedSection = Object.keys(SECTIONS).find((key) => key.toLowerCase() === get('section').toLowerCase()) || older || null;
       if (!wantedSection && get('species')) wantedSection = 'Wildlife';
+      if (!wantedSection && get('sewage')) wantedSection = 'Pollution';
       if (!wantedSection && (get('focus') || oldSites) && !get('shade')) wantedSection = 'Climate';
       // Any section could once shade any figures. Those addresses now open the section that has them.
       const owner = shading.sectionOf(get('shade'));
@@ -765,7 +785,8 @@
       const oldWords = olderSites ? get('q') : '';
       if (oldWords) byId('search').value = '';
       energy.set({ group: get('group'), status: get('status'), match: get('match') || oldWords });
-      setSection(wantedSection, { energySites: oldSites });
+      const sewageMap = ['council', 'sites', 'live'].find((name) => name === get('sewage')) || (get('shade') === 'sewage' ? 'council' : '');
+      setSection(wantedSection, { energySites: oldSites, sewageMap });
       search.run();
       const wanted = Object.keys(CATEGORIES).find((name) => slug(name) === get('category'));
       if (wanted && section === 'Wildlife') { setCategory(wanted); update(); }
@@ -778,12 +799,14 @@
           showEntry(entry, 9);
         } else await explainMissing(get('entry'));
       } else if (get('energy') && sites) energy.open(get('energy'));
+      else if (get('overflow') && water === 'sites') sewage.open(get('overflow'));
       else if (get('area')) await goToArea(get('area'), get('grant'));
       else if (get('focus')) await shading.focusOn(get('focus'));
       else if (get('panel') === 'national') showNational();
       else if (get('panel') === 'about') showAbout();
       else if (get('panel') === 'climate' && section === 'Climate') await climate.open();
       else if (get('panel') === 'renewables' && section === 'Climate') await renewables.open();
+      else if (get('panel') === 'trends' && section === 'Wildlife') await trends.open();
       else if (get('panel') === 'floods' && section === 'Climate' && !sites) floods.openList();
     } finally {
       applying = false;
@@ -827,14 +850,14 @@
       clearShading: () => shading.clear(),
       clearSightings: () => { if (sightings) sightings.clear(); },
       // Live flood warnings loaded or failed.
-      recaption() { if (started && !sites) describeResults(matchingPlaces().length); },
+      recaption() { if (started && !ownList()) describeResults(matchingPlaces().length); },
       // A module changed what is shown.
       changed() {
         if (!shading) return;
         byId('markers-choice').hidden = !section || !shading.current() || !matchingPlaces().length;
         if (started) {
           drawPlaces(matchingPlaces());
-          if (!sites) describeResults(matchingPlaces().length);
+          if (!ownList()) describeResults(matchingPlaces().length);
         }
         writeUrl();
       },
@@ -852,12 +875,18 @@
     sightings = EnvSightings.connect(shared);
     energy = EnvEnergy.connect(shared);
     renewables = EnvRenewables.connect(shared);
+    sewage = EnvSewage.connect(shared);
+    trends = EnvTrends.connect(shared);
     search = EnvSearch.connect(shared, {
       box: byId('search'), holder: byId('search-results'), status: byId('search-status'), groups: byId('search-groups')
     });
     search.setData({ places: data.places, national: data.national, label: kindLabel });
     byId('show-emissions').addEventListener('click', () => { if (sites) visit(() => setSection('Climate')); });
     byId('show-sites').addEventListener('click', () => { if (!sites) visit(() => setSection('Climate', { energySites: true })); });
+    byId('pollution-map').addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (button && button.dataset.water !== water) visit(() => setSection('Pollution', { sewageMap: button.dataset.water }));
+    });
     window.addEventListener('popstate', applyUrl);
     document.addEventListener('keydown', (event) => {
       // In the search box, Escape clears the text instead.

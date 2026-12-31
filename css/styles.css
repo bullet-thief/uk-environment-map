@@ -575,3 +575,23 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .area-list { columns: 14rem; padding: 0; list-style: none; }
 .area-list a { display: inline-block; padding: 0.3rem 0; }
 .grants li:target { margin: 0 -0.6rem; padding: 0.7rem 0.6rem; outline: 3px solid var(--c); }
+
+/* Storm overflows and species trends */
+.live .switch-list { flex-direction: column; }
+.live .switch-list button { padding-inline: 0.75rem; text-align: left; }
+.live .switch-list button + button { margin: -1px 0 0; }
+.pin-overflow { width: 28px; height: 28px; }
+.pin-overflow .symbol { width: 18px; height: 18px; }
+.symbol.spill-none { fill: #fff; stroke: #5a6b71; stroke-dasharray: 3 2; }
+.symbol.spill-0 { fill: #fff; stroke: #8f528b; }
+.symbol.spill-1 { fill: #d9b8d6; stroke: #5c2a59; }
+.symbol.spill-2 { fill: #ba88b6; stroke: #5c2a59; }
+.symbol.spill-3 { fill: #8f528b; stroke: #fff; }
+.symbol.spill-4, .symbol.spill-now { fill: #5c2a59; stroke: #fff; }
+.species-group { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.species-group h3 { margin: 0; font-size: 1.2rem; }
+.trend-more { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.trend-more summary { min-height: 32px; cursor: pointer; }
+.trend-aware { font-size: 0.9rem; }
+.verdict { margin: 0.3rem 0; font-weight: 700; }
+.verdict { color: var(--t, var(--ink)); }

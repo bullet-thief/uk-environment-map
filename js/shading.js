@@ -51,6 +51,22 @@
         'Councils count in different ways, so compare them with care. Fly-tips cleared by private landowners are not included.'
       ]
     },
+    sewage: {
+      file: 'data/processed/sewage.json',
+      title: 'Sewage spills',
+      steps: [5, 10, 15, 25],
+      legend: (year) => `Average spills per storm overflow, ${year}`,
+      tip: 'spills per overflow',
+      publisher: 'Environment Agency',
+      credit: ['Sewage spills: ', 'Environment Agency'],
+      nation: 'England',
+      intro: (year, average) => `Storm overflows release untreated sewage and rainwater into rivers and the sea, usually when heavy rain fills the sewers. This is the average number of spills from each overflow in ${year}. The England average is ${average}.`,
+      warnings: [
+        'Councils do not run the sewers. Water companies do. A high figure is not a verdict on the council.',
+        'The figures do not say how much sewage was released, or whether it did harm. Water companies supply them, and they may contain errors.',
+        'The weather in 2025 was unusually dry, which kept spills down.'
+      ]
+    },
     // A list of grants in each area, not a figure over time.
     grants: {
       file: 'data/processed/grants.json',
@@ -87,9 +103,10 @@
   const bandOf = (value, steps) => steps.filter((step) => Number(value.toFixed(1)) >= step).length;
 
   // The dataset each section opens with. Changing section always brings up its own.
-  const BELONGS = { Pollution: 'flytipping', Climate: 'emissions', Projects: 'grants' };
+  const BELONGS = { Pollution: 'flytipping', Sewage: 'sewage', Climate: 'emissions', Projects: 'grants' };
   const HOME = 'emissions'; // the home map. It has no controls there and is never written in an address
-  const sectionOf = (key) => Object.keys(BELONGS).find((name) => BELONGS[name] === key) || null;
+  // "Sewage" is a second map inside Pollution.
+  const sectionOf = (key) => (key === 'sewage' ? 'Pollution' : Object.keys(BELONGS).find((name) => BELONGS[name] === key) || null);
 
   // `app` holds the helpers shared by app.js.
   function connect(app) {
@@ -123,14 +140,16 @@
       const value = last(area.values);
       const base = { line: '#ffffff', width: 0.6, dashed: false, empty: false };
       // No matching grants is a real answer. A missing figure is not, so it is striped.
+      if (area.listed === 0) return { ...base, line: '#9aa9ae', fill: '#f6f8f6' };
       if (!isKnown(value)) return dataset().list ? { ...base, line: '#9aa9ae', fill: '#f6f8f6' } : { ...base, fill: '#ffffff', empty: true };
       const shaded = { ...base, fill: colours[bandOf(value, steps)] };
       return PARTIAL[area.basis] ? { ...shaded, line: '#15282e', width: 1.3, dashed: true } : shaded;
     }
 
     function words(code) {
-      const { name, values, grants } = info().areas[code];
+      const { name, values, grants, listed } = info().areas[code];
       const value = last(values);
+      if (listed === 0) return `${name}: no storm overflows listed`;
       const figure = dataset().list ? counted(grants.length) : (isKnown(value) ? `${show(value)} ${dataset().tip}` : NO_DATA);
       return `${name}: ${figure}`;
     }
@@ -180,7 +199,8 @@
         return [`${steps[index - 1]} to ${steps[index] - 1}.9`, colour];
       }).reverse().forEach(([label, colour]) => addRow(label, '', colour));
       if (areas.some(({ basis }) => PARTIAL[basis])) addRow('Counted differently', 'is-partial');
-      if (areas.some(({ values }) => !isKnown(last(values)))) addRow(isList ? 'None matched' : NO_DATA, isList ? 'is-none' : 'is-empty');
+      if (areas.some(({ listed }) => listed === 0)) addRow('No overflows listed', 'is-none');
+      if (areas.some(({ values, listed }) => listed !== 0 && !isKnown(last(values)))) addRow(isList ? 'None matched' : NO_DATA, isList ? 'is-none' : 'is-empty');
       box.append(make('p', 'legend-title', title(last(figures.years))), list, make('p', 'legend-note', 'Choose an area to open its page.'));
       return box;
     }

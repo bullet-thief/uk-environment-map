@@ -5,6 +5,7 @@
   'use strict';
 
   const FILE = 'data/processed/sightings.json';
+  const TRENDS = 'data/species_trends.csv'; // population trends, only where a reliable one was found
   const ATLAS = 'https://records.nbnatlas.org/occurrences/search';
   const ACCEPTED = 'identification_verification_status:(Accepted OR "Accepted - correct" OR "Accepted - considered correct")';
   /* Records in a square, few to many, in the Wildlife colour. The gaps widen because a few
@@ -25,6 +26,7 @@
     const about = byId('species-about');
 
     let data = null;
+    let trends = []; // stays empty if the file fails; the squares still work
     let current = ''; // species key, or '' for none
     let drawn = null; // what is on the map now
 
@@ -49,6 +51,18 @@
         make('p', '', 'A blank square means no records, not that the animal is absent. Recent records may still be arriving.'),
         make('p', '', 'This site has not checked any record itself. Treat a lone square with few records with caution.'));
       return box;
+    }
+
+    // `short` is for the key. The panels add the caveat and source.
+    function trend(short) {
+      const found = trends.find((row) => row.species === chosen().name);
+      if (!found) return short ? [] : [make('p', 'panel-note', 'We have not found a reliable, current UK population trend for this species.')];
+      if (short) return [make('p', 'legend-note', found.trend)];
+      const box = make('div', 'be-aware');
+      const source = make('p', 'panel-note');
+      source.append(`${found.caveat} Checked ${day(found.date_checked)}. Source: `, link(new URL(found.source).hostname.replace('www.', ''), found.source));
+      box.append(make('h3', '', 'Population trend'), make('p', '', found.trend), source);
+      return [box];
     }
 
     function credits() {
@@ -86,7 +100,7 @@
           headline,
           make('p', 'legend-warn', WARNING),
           make('p', 'change', `Recorded in ${number(Object.keys(species.counts).length)} squares of 10 km. ${number(species.unplaced)} sightings have no square, so are not on the map. Click a square to see its count.`),
-          facts, caveats(), ...credits()
+          ...trend(), facts, caveats(), ...credits()
         ],
         opener: about
       });
@@ -106,7 +120,7 @@
       showPanel({
         kind: 'square',
         title: `${species.name}, square ${ref}`,
-        content: [headline, make('p', 'legend-warn', WARNING), see, caveats(), ...credits()],
+        content: [headline, make('p', 'legend-warn', WARNING), see, ...trend(), caveats(), ...credits()],
         opener: about,
         onClose: () => { if (app.map) app.map.highlight('sightings', ''); },
         onShown: () => { if (app.map) app.map.highlight('sightings', ref); }
@@ -135,7 +149,7 @@
       };
       [...BANDS].reverse().forEach((label, i) => addRow(label, COLOURS[COLOURS.length - 1 - i]));
       addRow('No records');
-      box.append(make('p', 'legend-title', `${chosen().name} sightings in each 10 km square, ${years()}`), list, make('p', 'legend-warn', WARNING));
+      box.append(make('p', 'legend-title', `${chosen().name} sightings in each 10 km square, ${years()}`), list, make('p', 'legend-warn', WARNING), ...trend(true));
       return box;
     }
 
@@ -185,6 +199,10 @@
           const response = await fetch(FILE, { cache: 'no-cache' });
           if (!response.ok) throw new Error(`the server answered ${response.status}`);
           data = await response.json();
+          trends = await fetch(TRENDS, { cache: 'no-cache' })
+            .then((reply) => (reply.ok ? reply.text() : ''))
+            .then((text) => Papa.parse(text, { header: true, skipEmptyLines: true }).data.filter((row) => row.verified === 'yes'))
+            .catch(() => []);
         } catch (error) {
           if (current === key) clear();
           showMessage(`Sightings could not load: ${error.message}. Try choosing the species again.`);

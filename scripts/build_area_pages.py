@@ -31,7 +31,7 @@ GROUPS = {
     'other': ('Hydrogen and unknown', []),
 }
 # The section each part belongs to, in the order they appear. It sets the colour.
-COLOURS = ['climate', 'pollution', 'projects', 'climate', 'projects', 'wildlife']
+COLOURS = ['climate', 'pollution', 'pollution', 'projects', 'climate', 'projects', 'wildlife']
 # How a council counts fly-tipping, when it is not "all incidents". The same as js/shading.js.
 PARTIAL = {
     'public': 'This council counts only fly-tips reported by the public, so its figure may be low.',
@@ -200,6 +200,60 @@ def flytipping(data, area):
     return text, ''.join(parts)
 
 
+SEWAGE_ELSEWHERE = {
+    'Scotland': 'Scottish Water shares live readings from its monitors. <a href="../?section=pollution&amp;sewage=live">See overflows spilling now</a>.',
+    'Wales': 'Natural Resources Wales publishes <a href="https://www.naturalresourceswales.gov.uk/evidence-and-data/research-and-reports/water-reports/storm-overflow-spill-data-reports?lang=en">yearly reports for Wales</a>.',
+    'Northern Ireland': 'Northern Ireland Water has <a href="https://www.niwater.com/about-your-water/storm-overflows/storm-event-duration-monitors">figures for the overflows it monitors</a>.'
+}
+
+
+def sewage(data, area, sites):
+    parts = ['<h2 id="sewage">Sewage spills</h2>']
+    if area['nation'] != 'England':
+        parts.append(f'<p>Not covered. Our yearly figures are for England only, so we have none for {area["nation"]}. {SEWAGE_ELSEWHERE[area["nation"]]}</p>')
+        return '', ''.join(parts)
+    values, years, average, listed = area['values'], data['years'], data['average'], area['listed']
+    year, title = years[-1], 'Average spills per storm overflow'
+    live = '<p><a href="../?section=pollution&amp;sewage=live">See overflows spilling now</a>. That is live, has not been validated, and is separate from these figures.</p>'
+    checks = source('Environment Agency, storm overflow annual returns', data['source'], long_date(data['published']))
+    parts.append('<p>Storm overflows release untreated sewage and rainwater into rivers and the sea, usually when heavy rain fills the sewers.</p>')
+    if not listed:
+        parts.append(f'<p>No storm overflows are listed in this area in the {year} return.</p>{live}{checks}')
+        return f'No storm overflows are listed here in the {year} return.', ''.join(parts)
+    counted, latest = area['counted'], values[-1]
+    if latest is None:
+        text = f'{plural(listed, "storm overflow")} {"is" if listed == 1 else "are"} listed here, with no spill figure for {year}.'
+        parts.append(f'<p>{text} That does not mean there were none.</p>')
+    else:
+        text = (f'{plural(counted, "storm overflow")} here recorded {plural(area["spills"], "sewage spill") if area["spills"] else "no sewage spills"} in {year}, '
+                f'an average of {one(latest)} each, {compare(latest, average[-1], "the England average")}.')
+        parts.append(f'<p class="headline"><strong>{one(latest)}</strong> spills per storm overflow on average in {year}</p>'
+                     f'<p class="change">{plural(area["spills"], "spill")} from {plural(counted, "overflow")}, lasting {area["hours"]:,} hours in total. The England average is {one(average[-1])} per overflow.</p>')
+        before = values[-2]
+        since = change(before, latest)
+        dry = ' The weather in 2025 was unusually dry, which kept spills down.' if year == 2025 else ''
+        if since:
+            parts.append(f'<p class="change">{since.capitalize()} {years[-2]}, when it was {one(before)}.{dry}</p>')
+        gaps = []
+        if listed > counted:
+            gaps.append(f'{plural(listed - counted, "more overflow")} here {"has" if listed - counted == 1 else "have"} no spill figure')
+        if area['patchy']:
+            gaps.append(f'{plural(area["patchy"], "monitor")} worked for less than 90% of the year, so some spills may be missing')
+        if gaps:
+            parts.append(f'<p class="partial">{". ".join(gap[0].upper() + gap[1:] for gap in gaps)}.</p>')
+    if any(value is not None for value in values):
+        parts += [chart(title, years, values, average, 'England average'), table(title, years, values, average, 'England average')]
+    most = sorted((site for site in sites if site['spills']), key=lambda site: (-site['spills'], site['name']))[:5]
+    if most:
+        items = ''.join(f'<li><a href="../?section=pollution&amp;sewage=sites&amp;overflow={e(site["id"])}">{e(site["name"] or site["id"])}</a>: '
+                        f'{plural(site["spills"], "spill")}{", into " + e(site["water"]) if site["water"] else ""}</li>' for site in most)
+        parts.append(f'<h3>Most spills in {year}</h3><ul>{items}</ul>')
+    parts += [live, aware('Councils do not run the sewers. Water companies do. A high figure is not a verdict on the council.',
+                          'Not every overflow had a working monitor before the end of 2023, so earlier years compare less well.',
+                          'The figures do not say how much sewage was released, or whether it did harm. Water companies supply them, and they may contain errors.'), checks]
+    return text, ''.join(parts)
+
+
 def grants(data, area):
     found = area['grants']
     to = long_date(data['latest']).split(' ', 1)[1]
@@ -349,17 +403,21 @@ def touching(square, councils):
 
 def main():
     read = lambda name: json.loads((PROCESSED / f'{name}.json').read_text('utf-8'))
-    data = {name: read(name) for name in ('emissions', 'flytipping', 'grants', 'repd', 'sightings')}
+    data = {name: read(name) for name in ('emissions', 'flytipping', 'grants', 'repd', 'sightings', 'sewage', 'sewage-sites')}
     councils, places = Councils(), entries()
     areas = data['emissions']['areas']
-    for name in ('flytipping', 'grants'):
+    for name in ('flytipping', 'grants', 'sewage'):
         if set(data[name]['areas']) != set(areas):
             raise SystemExit(f'emissions.json and {name}.json cover different councils. Rebuild both.')
     slugs = {code: slug(area['name']) for code, area in areas.items()}
     if len(set(slugs.values())) != len(slugs) or 'index' in slugs.values():
         raise SystemExit('Two councils would share an address.')
 
-    sites, squares = {code: [] for code in areas}, {code: [] for code in areas}
+    sites, squares, overflows = ({code: [] for code in areas} for _ in range(3))
+    for row in data['sewage-sites']['sites']:
+        site = dict(zip(data['sewage-sites']['columns'], row))
+        if site['council']:
+            overflows[site['council']].append(site)
     for row in data['repd']['projects']:
         site = dict(zip(data['repd']['columns'], row))
         if site['council']:
@@ -374,11 +432,12 @@ def main():
     for code, area in areas.items():
         name, nation = display(area['name']), area['nation']
         made = [emissions(data['emissions'], area), flytipping(data['flytipping'], data['flytipping']['areas'][code]),
+                sewage(data['sewage'], data['sewage']['areas'][code], overflows[code]),
                 grants(data['grants'], data['grants']['areas'][code]), energy(data['repd'], sites[code]),
                 projects(places, councils, code), species(data['sightings'], squares[code])]
         summary = ' '.join(text for text, _ in made if text)
         if nation != 'England':
-            summary += ' Our fly-tipping figures and live flood warnings cover England only.'
+            summary += ' Our fly-tipping and yearly sewage figures, and live flood warnings, cover England only.'
         body = f'''    <nav aria-label="Site"><a href="../">Home and map</a> · <a href="./">All council areas</a></nav>
     <h1>{e(name)}</h1>
     <p class="place">Council area, {nation}</p>
@@ -390,7 +449,7 @@ def main():
     <script src="../js/floods.js"></script>''' if nation == 'England' else '') + '''
     <script src="../js/area.js"></script>'''
         (OUT / f'{slugs[code]}.html').write_text(
-            page(f'areas/{slugs[code]}.html', name, f'{name}: {made[0][0]} Also nature grants, energy sites, projects and species.', body), encoding='utf-8')
+            page(f'areas/{slugs[code]}.html', name, f'{name}: {made[0][0]} Also sewage spills, nature grants, energy sites, projects and species.', body), encoding='utf-8')
 
     lists = ''
     for nation in ('England', 'Scotland', 'Wales', 'Northern Ireland'):
@@ -401,7 +460,7 @@ def main():
     <p>Each of the UK’s {len(areas)} council areas has a page with everything we hold about it.</p>
     {finder()}
 {lists}{SCRIPTS}'''
-    (OUT / 'index.html').write_text(page('areas/', 'All council areas', 'Emissions, fly-tipping, nature grants, energy sites, projects and species for every council area in the UK.', body), encoding='utf-8')
+    (OUT / 'index.html').write_text(page('areas/', 'All council areas', 'Emissions, fly-tipping, sewage spills, nature grants, energy sites, projects and species for every council area in the UK.', body), encoding='utf-8')
     write_sitemap()
     print(f'{len(areas)} area pages written')
 

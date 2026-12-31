@@ -61,14 +61,26 @@
         <button type="button" class="text-button" id="renewables-open">Renewable electricity since 1990</button>
       </div>
 
+      <div class="live" id="wildlife-bar" hidden>
+        <h2>Long-term trends</h2>
+        <button type="button" class="text-button" id="trends-open">Birds, butterflies, bats, plants and priority species</button>
+      </div>
+
       <div class="live" id="map-bar" role="group" aria-labelledby="map-bar-title" hidden>
         <h2 id="map-bar-title">On the map</h2>
         <div class="switch" id="climate-map" role="group" aria-label="Climate map" hidden>
           <button type="button" id="show-emissions" aria-pressed="true">Emissions and floods</button>
           <button type="button" id="show-sites" aria-pressed="false">Energy sites</button>
         </div>
+        <div class="switch switch-list" id="pollution-map" role="group" aria-label="Pollution map" hidden>
+          <button type="button" data-water="" aria-pressed="true">Fly-tipping by council</button>
+          <button type="button" data-water="council" aria-pressed="false">Sewage spills by council</button>
+          <button type="button" data-water="sites" aria-pressed="false">Every storm overflow</button>
+          <button type="button" data-water="live" aria-pressed="false">Overflows spilling now</button>
+        </div>
         <label class="check" id="shade-choice" hidden><input type="checkbox" id="shading" name="shade"> <span id="shade-name"></span></label>
         <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" name="markers" checked> Researched places</label>
+        <button type="button" class="text-button" id="sewage-about" hidden>About these overflows</button>
         <button type="button" class="text-button" id="shading-about" hidden>About these figures</button>
       </div>
 
@@ -182,8 +194,8 @@
 
     <h3>What is here</h3>
     <ul>
-      <li><strong>Wildlife:</strong> how birds are doing, where four species have been recorded, and land bought for nature or under threat.</li>
-      <li><strong>Pollution:</strong> fly-tipping by council, litter, and the planned deposit return scheme.</li>
+      <li><strong>Wildlife:</strong> how birds, butterflies, bats and plants are doing, where four species have been recorded, and land bought for nature or under threat.</li>
+      <li><strong>Pollution:</strong> fly-tipping and sewage spills by council, storm overflows spilling now, litter, and the planned deposit return scheme.</li>
       <li><strong>Climate:</strong> emissions per person, temperature, rainfall, sea level, live flood warnings and renewable energy.</li>
       <li><strong>Projects:</strong> what was done, what it cost and whether it worked, plus lottery grants for nature.</li>
     </ul>
@@ -198,7 +210,7 @@
     <h3>What to be careful about</h3>
     <ul>
       <li>The researched places are a small selection. An empty area does not mean nothing is happening there.</li>
-      <li>Some figures cover only part of the UK. Fly-tipping and flood warnings are England only.</li>
+      <li>Some figures cover only part of the UK. Fly-tipping, yearly sewage figures and flood warnings are England only. Live overflows cover England and Scotland.</li>
       <li>Costs are not like for like. Some are grants or one funder’s share, not the total. Each entry says which.</li>
       <li>Some results were reported by the people who ran or funded the project. Read “Be aware” on each entry.</li>
       <li>“Not found” means we do not have that information. We never estimate a missing figure.</li>
@@ -225,6 +237,8 @@
   <script src="js/renewables.js"></script>
   <script src="js/sightings.js"></script>
   <script src="js/energy.js"></script>
+  <script src="js/sewage.js"></script>
+  <script src="js/trends.js"></script>
   <script src="js/search.js"></script>
   <script src="js/find-area.js"></script>
   <script src="js/headlines.js"></script>

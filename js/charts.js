@@ -11,7 +11,7 @@
     const height = 170;
     const plot = { left: 34, right: width - 10, top: 10, bottom: height - 24 };
     const count = lines[0].values.length;
-    const show = (value) => (isKnown(value) ? `${value.toFixed(places)} ${unit}` : 'No data');
+    const show = (value) => (isKnown(value) ? `${value.toFixed(places)}${unit && ` ${unit}`}` : 'No data');
     const known = lines.flatMap(({ values }) => values).filter(isKnown);
     const high = Math.max(...known);
     const rough = high / 4;
@@ -76,7 +76,7 @@
     select(count - 1);
 
     const figure = make('figure', 'chart');
-    figure.append(make('figcaption', '', `${title} (${unit}), ${first} to ${first + count - 1}`), key, svg);
+    figure.append(make('figcaption', '', `${title}${unit && ` (${unit})`}, ${first} to ${first + count - 1}`), key, svg);
     return figure;
   }
 
@@ -99,7 +99,7 @@
     for (let index = columns[0].values.length - 1; index >= 0; index -= 1) {
       addRow(body, [String(first + index), ...columns.map(({ values }) => (isKnown(values[index]) ? values[index].toFixed(places) : 'No data'))]);
     }
-    grid.append(make('caption', 'visually-hidden', `${caption}, in ${unit}`), head, body);
+    grid.append(make('caption', 'visually-hidden', `${caption}${unit && `, in ${unit}`}`), head, body);
     box.append(make('summary', '', 'Show these figures as a table'), grid);
     return box;
   }
