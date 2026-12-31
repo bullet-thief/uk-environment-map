@@ -1,0 +1,52 @@
+# Once a month it refreshes the data that may be downloaded automatically and opens a pull
+# request. The public site changes only when the owner merges it. If a check fails, the old
+# data stays and the run is marked as failed, so GitHub emails the owner.
+#
+# GitHub switches a schedule off after 60 days with no activity in a public repository. If that
+# happens, open the Actions tab and press "Enable workflow".
+#
+# It needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+name: Refresh data
+on:
+  schedule:
+    - cron: '20 6 3 * *' # 06:20 UTC on the 3rd of each month
+  workflow_dispatch: # a "Run workflow" button
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Check that bad downloads are refused
+        run: python scripts/test_refresh.py
+      - name: Refresh
+        id: refresh
+        continue-on-error: true
+        env:
+          REPORT: ${{ runner.temp }}/report.md
+        run: python scripts/refresh.py
+      - name: Show the report
+        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C data-refresh
+          git add -A
+          git commit -m 'Refresh data'
+          git push --force origin data-refresh
+          gh pr create --base main --head data-refresh --title 'Refresh data' --body-file "$RUNNER_TEMP/report.md" \
+            || gh pr edit data-refresh --body-file "$RUNNER_TEMP/report.md"
+      - name: Fail if anything was held back
+        if: steps.refresh.outcome == 'failure'
+        run: exit 1
