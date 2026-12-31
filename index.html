@@ -7,7 +7,7 @@
   <meta name="description" content="How is the UK’s environment doing, and what’s being done about it, nationally and near you? Sourced figures on wildlife, pollution, climate and local projects.">
   <link rel="canonical" href="https://bullet-thief.github.io/uk-environment-map/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#0d0d0d">
+  <meta name="theme-color" content="#ffffff">
   <meta property="og:type" content="website">
   <meta property="og:title" content="UK Environment Map">
   <meta property="og:description" content="How is the UK’s environment doing, and what’s being done about it, nationally and near you? Sourced figures on wildlife, pollution, climate and local projects.">
@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://bullet-thief.github.io/uk-environment-map/social.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Outline of the United Kingdom with the words UK Environment Map">
+  <meta property="og:image:alt" content="A map of the UK shaded by emissions per person, beside the words: How is the UK’s environment doing, and what’s being done about it?">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
@@ -26,15 +26,17 @@
 <body>
   <a class="skip-link" href="#main">Skip to the map or list</a>
 
-  <aside class="sidebar" id="sidebar" aria-label="Menu">
-    <button type="button" class="grip" id="sheet-grip" aria-expanded="false" aria-controls="sidebar" aria-label="Show more options"></button>
+  <aside class="sidebar" id="sidebar" aria-label="Headlines and search">
     <div class="side-head">
-      <h1><a href="./" data-go="section">UK Environment Map</a></h1>
-      <button type="button" class="icon-button" id="side-hide" aria-label="Hide the menu">
+      <p class="brand"><a href="./" data-go="section">UK Environment Map</a></p>
+      <div role="search" aria-label="Search the site">
+        <input type="search" id="search" name="q" spellcheck="false" aria-label="Search councils, species, topics, projects and energy sites" placeholder="Search the site" autocomplete="off" disabled>
+      </div>
+      <button type="button" class="icon-button" id="side-hide" aria-label="Hide this column">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg>
       </button>
     </div>
-    <p class="tagline">How is the UK’s environment doing, and what’s being done about it, nationally and near you?</p>
+    <h1 class="purpose">How is the UK’s environment doing, and what’s being done about it, nationally and near you?</h1>
 
     <form class="find" data-find role="search" aria-label="Find your area">
       <label for="find-area">Find your area</label>
@@ -46,115 +48,121 @@
       <div class="find-results" role="status"></div>
     </form>
 
-    <div class="toolbar" id="toolbar" hidden>
-      <div role="search" aria-label="Search the site">
-        <input type="search" id="search" name="q" spellcheck="false" aria-label="Search councils, species, topics, projects and energy sites" placeholder="Search councils, species, topics…" autocomplete="off">
-      </div>
-
-      <p id="search-status" role="status"></p>
-      <div id="search-results" hidden>
-        <div id="search-groups"></div>
-      </div>
-
-      <div class="browse" id="browse">
-        <nav class="sections" id="sections" aria-label="Sections"></nav>
-
-        <div class="view-row">
-          <div class="results">
-            <p id="results" role="status"></p>
-            <a class="text-button" id="results-action" href="./" data-go="section" hidden>Show all places</a>
-          </div>
-          <div class="switch" role="group" aria-label="View">
-            <button type="button" id="view-map" aria-pressed="true">Map</button>
-            <button type="button" id="view-list" aria-pressed="false">List</button>
-          </div>
-        </div>
-
-        <div class="live" id="climate-bar" hidden>
-          <h2>Long-term trends</h2>
-          <button type="button" class="text-button" id="climate-open">Temperature and rainfall since the 1800s</button>
-          <button type="button" class="text-button" id="renewables-open">Renewable electricity since 1990</button>
-        </div>
-
-        <div class="live" id="map-bar" role="group" aria-labelledby="map-bar-title" hidden>
-          <h2 id="map-bar-title">On the map</h2>
-          <div class="switch" id="climate-map" role="group" aria-label="Climate map" hidden>
-            <button type="button" id="show-emissions" aria-pressed="true">Emissions and floods</button>
-            <button type="button" id="show-sites" aria-pressed="false">Energy sites</button>
-          </div>
-          <label class="check" id="shade-choice" hidden><input type="checkbox" id="shading" name="shade"> <span id="shade-name"></span></label>
-          <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" name="markers" checked> Researched projects</label>
-          <button type="button" class="text-button" id="shading-about" hidden>About these figures</button>
-        </div>
-
-        <div class="live" id="energy-bar" role="group" aria-label="Filter energy sites" hidden>
-          <label for="energy-group">Type of site</label>
-          <select id="energy-group" name="group">
-            <option value="">All renewable generation</option>
-            <option value="wind">Wind</option>
-            <option value="solar">Solar</option>
-            <option value="water">Hydro and marine</option>
-            <option value="bio">Bioenergy</option>
-            <option value="geothermal">Geothermal</option>
-            <optgroup label="Not counted as renewable">
-              <option value="storage">Batteries and other storage</option>
-              <option value="waste">Waste incinerators and similar</option>
-              <option value="other">Hydrogen and unknown</option>
-            </optgroup>
-            <option value="any">All energy sites, renewable or not</option>
-          </select>
-          <label for="energy-status">Status</label>
-          <select id="energy-status" name="status">
-            <option value="0" selected>Operational</option>
-            <option value="1">Under construction</option>
-            <option value="2">Awaiting construction</option>
-            <option value="">All three</option>
-          </select>
-          <button type="button" class="text-button" id="energy-clear" hidden></button>
-        </div>
-        <div class="live" id="flood-bar" hidden>
-          <p id="flood-status" role="status"></p>
-          <button type="button" class="text-button" id="flood-list">See flood warnings</button>
-        </div>
-        <div class="live" id="sightings-bar" hidden>
-          <label for="species">Recorded sightings</label>
-          <select id="species" name="species">
-            <option value="">Choose a species</option>
-            <option value="hedgehog">Hedgehog</option>
-            <option value="water-vole">Water vole</option>
-            <option value="red-squirrel">Red squirrel</option>
-            <option value="otter">Otter</option>
-          </select>
-          <button type="button" class="text-button" id="species-about" hidden>About these sightings</button>
-        </div>
-        <div class="live categories" id="land-bar" role="group" aria-label="Filter wildlife and land entries" hidden></div>
-
-        <div class="live lead" id="lead" hidden></div>
-      </div>
+    <p id="search-status" role="status"></p>
+    <div id="search-results" hidden>
+      <div id="search-groups"></div>
     </div>
 
-    <div class="side-links" id="actions" hidden>
+    <div class="browse" id="browse" hidden>
+      <h2 class="section-title" id="section-title"></h2>
+      <div class="live" id="climate-bar" hidden>
+        <h2>Long-term trends</h2>
+        <button type="button" class="text-button" id="climate-open">Temperature and rainfall since the 1800s</button>
+        <button type="button" class="text-button" id="renewables-open">Renewable electricity since 1990</button>
+      </div>
+
+      <div class="live" id="map-bar" role="group" aria-labelledby="map-bar-title" hidden>
+        <h2 id="map-bar-title">On the map</h2>
+        <div class="switch" id="climate-map" role="group" aria-label="Climate map" hidden>
+          <button type="button" id="show-emissions" aria-pressed="true">Emissions and floods</button>
+          <button type="button" id="show-sites" aria-pressed="false">Energy sites</button>
+        </div>
+        <label class="check" id="shade-choice" hidden><input type="checkbox" id="shading" name="shade"> <span id="shade-name"></span></label>
+        <label class="check" id="markers-choice" hidden><input type="checkbox" id="show-markers" name="markers" checked> Researched places</label>
+        <button type="button" class="text-button" id="shading-about" hidden>About these figures</button>
+      </div>
+
+      <div class="live" id="energy-bar" role="group" aria-label="Filter energy sites" hidden>
+        <label for="energy-group">Type of site</label>
+        <select id="energy-group" name="group">
+          <option value="">All renewable generation</option>
+          <option value="wind">Wind</option>
+          <option value="solar">Solar</option>
+          <option value="water">Hydro and marine</option>
+          <option value="bio">Bioenergy</option>
+          <option value="geothermal">Geothermal</option>
+          <optgroup label="Not counted as renewable">
+            <option value="storage">Batteries and other storage</option>
+            <option value="waste">Waste incinerators and similar</option>
+            <option value="other">Hydrogen and unknown</option>
+          </optgroup>
+          <option value="any">All energy sites, renewable or not</option>
+        </select>
+        <label for="energy-status">Status</label>
+        <select id="energy-status" name="status">
+          <option value="0" selected>Operational</option>
+          <option value="1">Under construction</option>
+          <option value="2">Awaiting construction</option>
+          <option value="">All three</option>
+        </select>
+        <button type="button" class="text-button" id="energy-clear" hidden></button>
+      </div>
+      <div class="live" id="flood-bar" hidden>
+        <p id="flood-status" role="status"></p>
+        <button type="button" class="text-button" id="flood-list">See flood warnings</button>
+      </div>
+      <div class="live" id="sightings-bar" hidden>
+        <label for="species">Recorded sightings</label>
+        <select id="species" name="species">
+          <option value="">Choose a species</option>
+          <option value="hedgehog">Hedgehog</option>
+          <option value="water-vole">Water vole</option>
+          <option value="red-squirrel">Red squirrel</option>
+          <option value="otter">Otter</option>
+        </select>
+        <button type="button" class="text-button" id="species-about" hidden>About these sightings</button>
+      </div>
+      <div class="live categories" id="land-bar" role="group" aria-label="Filter wildlife and land entries" hidden></div>
+
+    </div>
+
+    <section class="lead" id="lead" aria-label="UK-wide figures" hidden></section>
+    <section class="headlines" id="headlines" aria-labelledby="headlines-title">
+      <h2 class="visually-hidden" id="headlines-title">How things are going</h2>
+      <ul id="headline-list"></ul>
+    </section>
+
+    <div class="side-links" id="actions">
       <a href="areas/">All councils</a>
-      <button type="button" id="open-about" aria-expanded="false" aria-controls="panel">About</button>
+      <a href="sources.html">Data sources</a>
+      <button type="button" id="open-about" aria-expanded="false" aria-controls="panel" disabled>About</button>
     </div>
   </aside>
 
   <main class="stage" id="main" tabindex="-1">
-    <div class="messages" id="messages" role="status"></div>
-    <noscript><p class="message">This site needs JavaScript to be switched on.</p></noscript>
-    <div class="view">
-      <div id="map" role="region" aria-label="Map of UK entries"></div>
-      <section class="list" id="list" aria-label="List of entries" hidden></section>
-      <button type="button" class="menu-open" id="side-show" hidden>Menu</button>
-      <details class="legend" id="legend" hidden><summary>Key</summary><div id="legend-body"></div></details>
+    <nav class="sections" id="sections" aria-label="Sections">
+      <a class="in-wildlife" href="?section=wildlife" data-section="Wildlife" data-go="section"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 22.5 12 12 22.5 1.5 12Z"/></svg><span>Wildlife</span></a>
+      <a class="in-pollution" href="?section=pollution" data-section="Pollution" data-go="section"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17"/></svg><span>Pollution</span></a>
+      <a class="in-climate" href="?section=climate" data-section="Climate" data-go="section"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 22.5 21h-21Z"/></svg><span>Climate</span></a>
+      <a class="in-projects" href="?section=projects" data-section="Projects" data-go="section"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg><span>Projects</span></a>
+    </nav>
+    <div id="before-map"></div>
+    <div class="view-bar">
+      <button type="button" class="menu-open" id="side-show" hidden>Show headlines and search</button>
+      <p id="results" role="status"></p>
+      <a id="results-action" href="./" data-go="section" hidden>Show everywhere</a>
+      <div class="switch" role="group" aria-label="View">
+        <button type="button" id="view-map" aria-pressed="true">Map</button>
+        <button type="button" id="view-list" aria-pressed="false">List</button>
+      </div>
     </div>
+    <noscript><p class="message">This site needs JavaScript to be switched on.</p></noscript>
+    <div class="view" id="view">
+      <div id="map" role="region" aria-label="Map of UK entries"></div>
+      <img class="map-outline" id="map-outline" src="uk-outline.svg" alt="">
+      <p class="map-loading" id="map-loading" role="status">Loading the map…</p>
+      <section class="list" id="list" aria-label="List of entries" hidden></section>
+      <div class="messages" id="messages" role="status"></div>
+      <details class="legend" id="legend" open hidden><summary>Key</summary><div id="legend-body"></div></details>
+    </div>
+    <div id="after-map"></div>
     <footer class="credits" id="credits"></footer>
   </main>
 
   <aside class="panel" id="panel" aria-labelledby="panel-title" hidden>
     <button type="button" class="grip" id="panel-grip" aria-expanded="false" aria-label="Show panel full height"></button>
     <div class="panel-top">
-      <p class="layer-name" id="panel-layer"></p>
+      <p class="kind" id="panel-layer"></p>
       <button type="button" class="icon-button" id="panel-close" aria-label="Close panel">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>
       </button>
@@ -185,7 +193,7 @@
     <h3>Where the information comes from</h3>
     <p>There are two kinds. <a href="sources.html">Official and shared datasets</a> cover whole nations. We researched the individual places and UK-wide figures by hand, and each one links to its source. You can <a href="entries/">read every researched entry as its own page</a>.</p>
     <p class="about-checked" id="about-checked"></p>
-    <p>“Checked against the source” means we opened the source and it supports everything in the entry. It does not mean we tested the result ourselves. “Not yet checked” means nobody has made that comparison.</p>
+    <p>“Checked against its source” means we opened the source and it supports everything in the entry. It does not mean we tested the result ourselves. Any entry nobody has compared yet is marked “Not yet checked”.</p>
 
     <h3>What to be careful about</h3>
     <ul>
@@ -194,7 +202,7 @@
       <li>Costs are not like for like. Some are grants or one funder’s share, not the total. Each entry says which.</li>
       <li>Some results were reported by the people who ran or funded the project. Read “Be aware” on each entry.</li>
       <li>“Not found” means we do not have that information. We never estimate a missing figure.</li>
-      <li>Marker positions are approximate. A number means several entries close together: choose it to zoom in.</li>
+      <li>Marker positions are approximate. A label such as “3 places” means several are close together, not a score: choose it to zoom in.</li>
     </ul>
 
     <h3>Corrections</h3>
@@ -219,6 +227,7 @@
   <script src="js/energy.js"></script>
   <script src="js/search.js"></script>
   <script src="js/find-area.js"></script>
+  <script src="js/headlines.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

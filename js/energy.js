@@ -61,8 +61,7 @@
     }
 
     function details(project) {
-      const labels = make('div', 'labels');
-      labels.append(make('p', 'status is-checked', data.statuses[project.status]), make('p', 'status is-ours', 'Official database'));
+      const outcome = make('p', 'outcome', project.mw === null ? data.statuses[project.status] : `${data.statuses[project.status]}, ${number(project.mw)} MW`);
       const facts = make('dl', 'facts');
       facts.append(
         app.fact('Technology', project.technology),
@@ -73,7 +72,7 @@
         app.fact('Database record last updated', day(project.updated)),
         app.fact('Be aware', 'Copied from the database. This site has not checked it. The position is rounded to about 1 km. The address and postcode fields are left out'),
         app.fact('Database reference', project.ref));
-      return [labels, facts, source(), app.correctionLink(title(project))];
+      return [outcome, facts, source(), app.correctionLink(title(project))];
     }
 
     const inGroup = (project) => {
@@ -109,7 +108,7 @@
         list.append(row);
       });
       box.append(make('p', 'legend-title', `${groupName()} sites`), list,
-        make('p', 'legend-note', 'A number is how many projects are there.'));
+        app.clusterNote('12 sites', 'Sites close together. Choose it to zoom in.'));
       return box;
     }
 
@@ -128,10 +127,10 @@
         label: `${title(project)}, ${project.technology}, ${data.statuses[project.status]}`,
         title: title(project)
       })), {
-        radius: 56,
+        radius: 84,
         onPick: (item) => open(item.project),
         onStack: (items) => showHere(items.map((item) => item.project)),
-        cluster: () => ({ cls: 'cluster-energy', noun: 'energy projects' })
+        cluster: () => ({ cls: 'cluster-energy', noun: 'energy sites', short: 'sites' })
       });
     }
 
@@ -240,10 +239,13 @@
 
     async function load() {
       if (data) return;
+      app.loading('energy', 'Loading energy sites…');
       try {
         await fetchSites();
       } catch (error) {
         if (active) showMessage(`Energy sites could not load: ${error.message}. Show them again to retry.`);
+      } finally {
+        app.loading('energy', '');
       }
       if (active && data) {
         app.update();

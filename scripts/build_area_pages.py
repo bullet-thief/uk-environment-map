@@ -30,6 +30,8 @@ GROUPS = {
     'waste': ('Waste incinerators and similar', ['EfW Incineration', 'Advanced Conversion Technologies']),
     'other': ('Hydrogen and unknown', []),
 }
+# The section each part belongs to, in the order they appear. It sets the colour.
+COLOURS = ['climate', 'pollution', 'projects', 'climate', 'projects', 'wildlife']
 # How a council counts fly-tipping, when it is not "all incidents". The same as js/shading.js.
 PARTIAL = {
     'public': 'This council counts only fly-tips reported by the public, so its figure may be low.',
@@ -383,7 +385,7 @@ def main():
     <p class="summary">{e(summary)}</p>
     <p><a href="../?section=climate&amp;focus={code}">See it on the map</a></p>
     {floods(code, nation)}
-    {"".join(f"<section>{part}</section>" for _, part in made)}
+    {"".join(f'<section class="in-{name}">{part}</section>' for name, (_, part) in zip(COLOURS, made))}
     <section>{finder()}</section>{SCRIPTS}''' + ('''
     <script src="../js/floods.js"></script>''' if nation == 'England' else '') + '''
     <script src="../js/area.js"></script>'''

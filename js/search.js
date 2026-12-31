@@ -83,6 +83,7 @@
     ['Topics', 'Lottery nature grants', 'Projects, by council', 'funding money heritage fund', { section: 'projects', markers: 'off' }],
     ['Topics', 'Land bought or given for nature', 'Wildlife', 'estate rewilding protection restoration', { section: 'wildlife', category: 'protection-or-restoration' }],
     ['Topics', 'Land under threat', 'Wildlife', 'development quarry datacentre green belt disputed planning', { section: 'wildlife', category: 'disputed' }],
+    ['UK-wide figures', 'Government environmental targets in England', '12 of 43 with good progress, year to March 2025', 'office for environmental protection oep progress law', {}],
     ['Species', 'Hedgehog', 'Recorded sightings on the map', 'wildlife animal mammal', { section: 'wildlife', species: 'hedgehog' }],
     ['Species', 'Water vole', 'Recorded sightings on the map', 'wildlife animal mammal river', { section: 'wildlife', species: 'water-vole' }],
     ['Species', 'Red squirrel', 'Recorded sightings on the map', 'wildlife animal mammal', { section: 'wildlife', species: 'red-squirrel' }],
@@ -91,6 +92,7 @@
   const ORDER = ['Topics', 'Council areas', 'Species', 'UK-wide figures', 'Researched places', 'Lottery grants', 'Energy sites'];
   const MORE_WORDS = {
     'Wild birds': 'wild wildlife species animal nature',
+    'Sewage spills in England': 'storm overflow water river sea beach pollution discharge',
     'Sea level': 'rise coast ocean',
     'Litter in England': 'rubbish pollution street',
     'Deposit return scheme (England and Northern Ireland)': 'litter bottles cans recycling plastic pollution',
@@ -102,7 +104,7 @@
   };
   const SUGGESTED = ['Newcastle', 'hedgehog', 'fly-tipping', 'solar', 'floods'];
 
-  function connect(app, { box, holder, status, groups, browse }) {
+  function connect(app, { box, holder, status, groups }) {
     const { make } = app;
     const item = ([group, title, note, extra, url]) => ({
       group, title, note, url, name: prepare(title), text: prepareAll(`${title} ${extra}`)
@@ -232,7 +234,7 @@
     function render() {
       const isOn = Boolean(query);
       holder.hidden = !isOn;
-      browse.hidden = isOn;
+      document.body.classList.toggle('is-searching', isOn);
       if (!isOn) { groups.replaceChildren(); status.textContent = ''; return; }
 
       const words = wordsOf(query);
@@ -244,7 +246,7 @@
       let text = '';
       let better = '';
 
-      if (words.includes('sewage')) content.push(make('p', 'search-note', 'We do not have sewage or storm overflow figures yet.'));
+      if (words.includes('sewage')) content.push(make('p', 'search-note', 'We have the total for England, but no sewage figures for council areas yet.'));
       if (words.includes('air') && /qualit|pollut/.test(plain(query))) content.push(make('p', 'search-note', 'We do not have air quality figures.'));
       if (found.length) {
         text = `${found.length.toLocaleString('en-GB')} ${found.length === 1 ? 'result' : 'results'} for “${query}”.`;

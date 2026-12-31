@@ -7,6 +7,12 @@
   const FILE = 'data/processed/sightings.json';
   const ATLAS = 'https://records.nbnatlas.org/occurrences/search';
   const ACCEPTED = 'identification_verification_status:(Accepted OR "Accepted - correct" OR "Accepted - considered correct")';
+  /* Records in a square, few to many, in the Wildlife colour. The gaps widen because a few
+     squares hold thousands. The same for every species, so the maps can be compared. */
+  const STEPS = [5, 25, 100, 500];
+  const BANDS = ['1 to 4', '5 to 24', '25 to 99', '100 to 499', '500 or more'];
+  const COLOURS = ['#dde8cc', '#b4cc93', '#86a85c', '#577b31', '#314915'];
+  const WARNING = 'Shows where people recorded them, not how many there are.';
   const byId = (id) => document.getElementById(id);
   const number = (value) => value.toLocaleString('en-GB');
   const day = (date) => new Date(`${date}T12:00:00Z`)
@@ -77,8 +83,8 @@
         title: species.name,
         content: [
           make('p', 'place', species.latin),
-          make('p', 'status is-checked', 'Recorded sightings'),
           headline,
+          make('p', 'legend-warn', WARNING),
           make('p', 'change', `Recorded in ${number(Object.keys(species.counts).length)} squares of 10 km. ${number(species.unplaced)} sightings have no square, so are not on the map. Click a square to see its count.`),
           facts, caveats(), ...credits()
         ],
@@ -100,7 +106,7 @@
       showPanel({
         kind: 'square',
         title: `${species.name}, square ${ref}`,
-        content: [make('p', 'status is-checked', 'Recorded sightings'), headline, see, caveats(), ...credits()],
+        content: [headline, make('p', 'legend-warn', WARNING), see, caveats(), ...credits()],
         opener: about,
         onClose: () => { if (app.map) app.map.highlight('sightings', ''); },
         onShown: () => { if (app.map) app.map.highlight('sightings', ref); }
@@ -120,14 +126,16 @@
     function legend() {
       const box = make('div');
       const list = make('ul');
-      const addRow = (label, className) => {
+      const addRow = (label, colour) => {
         const row = make('li');
-        row.append(make('span', `swatch ${className}`), make('span', '', label));
+        const swatch = make('span', `swatch ${colour ? '' : 'is-none'}`);
+        if (colour) swatch.style.backgroundColor = colour;
+        row.append(swatch, make('span', '', label));
         list.append(row);
       };
-      addRow('Recorded', 'is-recorded');
-      addRow('No records', 'is-empty');
-      box.append(make('p', 'legend-title', `${chosen().name} sightings, ${years()}`), list);
+      [...BANDS].reverse().forEach((label, i) => addRow(label, COLOURS[COLOURS.length - 1 - i]));
+      addRow('No records');
+      box.append(make('p', 'legend-title', `${chosen().name} sightings in each 10 km square, ${years()}`), list, make('p', 'legend-warn', WARNING));
       return box;
     }
 
@@ -143,10 +151,10 @@
           return {
             type: 'Feature',
             geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
-            properties: { key: ref, fill: '#ff8a1f', line: '#0d0d0d', width: 0.5, dashed: false }
+            properties: { key: ref, fill: COLOURS[STEPS.filter((step) => counts[ref] >= step).length], line: '#ffffff', width: 0.3, dashed: false, empty: false }
           };
         })
-      }, { opacity: 0.65, tip: (ref) => `${ref}: ${number(counts[ref])} recorded`, onClick: showSquare });
+      }, { tip: (ref) => `${ref}: ${number(counts[ref])} recorded`, onClick: showSquare });
       app.legend('sightings', legend());
       app.credit('sightings', ['Sightings: ', { text: 'NBN Atlas and data partners', href: 'sources.html' }, `, ${day(data.retrieved)}, CC BY-NC and open licences`]);
       drawn = true;
@@ -172,6 +180,7 @@
       app.changed();
       if (!data) {
         choice.setAttribute('aria-busy', 'true');
+        app.loading('sightings', 'Loading sightings…');
         try {
           const response = await fetch(FILE, { cache: 'no-cache' });
           if (!response.ok) throw new Error(`the server answered ${response.status}`);
@@ -182,6 +191,7 @@
           return;
         } finally {
           choice.removeAttribute('aria-busy');
+          app.loading('sightings', '');
         }
       }
       if (current !== key) return; // something else was chosen while loading

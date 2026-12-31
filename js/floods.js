@@ -170,9 +170,9 @@
         const walk = (part) => (typeof part[0] === 'number' ? all.push([part[1], part[0]]) : part.forEach(walk));
         body.features.forEach((feature) => {
           walk(feature.geometry.coordinates);
-          feature.properties = { key: code, fill: '#ff8a1f', line: '#ffffff', width: 2, dashed: false };
+          feature.properties = { key: code, fill: '#c23421', line: '#8f2013', width: 2, dashed: false, empty: false };
         });
-        map.shape('flood-outline', body, { opacity: 0.35 });
+        map.shape('flood-outline', body, { opacity: 0.3 });
         map.fit(all, 11);
       } catch (error) {
         if (shownId === code && where) map.reveal(where[0], where[1], 9);
@@ -204,7 +204,7 @@
         row.append(make('span', '', short));
         list.append(row);
       });
-      box.append(list);
+      box.append(list, app.clusterNote('3 areas', 'Several warnings close together, with the worst one’s symbol.'));
       return box;
     }
 
@@ -233,14 +233,15 @@
         });
       });
       map.points('floods', items, {
-        radius: 36,
+        radius: 80,
         onPick: (item) => showOne(item.code),
         onStack: () => showList(),
         // A group shows the worst level inside it.
         cluster: (members) => ({
           cls: `cluster-flood pin-level-${Math.min(...members.map((item) => item.level))}`,
           icon: symbol(Math.min(...members.map((item) => item.level))),
-          noun: 'flood warnings and alerts'
+          noun: 'flood warnings and alerts',
+          short: 'areas'
         })
       });
     }

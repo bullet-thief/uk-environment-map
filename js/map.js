@@ -4,8 +4,10 @@
 (function () {
   'use strict';
 
-  const SEA = '#0d0d0d';
-  const LAND = '#1c1c1c';
+  const SEA = '#dce8ec'; // the same as --sea in styles.css
+  const LAND = '#f6f8f6';
+  const INK = '#15282e';
+  const HALO = '#ffffff';
   const TILES = 'https://tiles.openfreemap.org/planet';
   const FONTS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
   const MAX_ZOOM = 14; // the outline is accurate to about 200 m, so go no closer
@@ -115,7 +117,21 @@
     return groups;
   }
 
-  function create({ container, outline, make, calm, onTileError }) {
+  // Stripes for areas with no figure, so they never look like a low one.
+  function hatch() {
+    const size = 12;
+    const data = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        data.set((x + y) % 6 < 2 ? [154, 169, 174, 255] : [255, 255, 255, 255], (y * size + x) * 4);
+      }
+    }
+    return { width: size, height: size, data };
+  }
+
+  /* `padding` says how much room to leave around the UK. `scrolls` is true on phones, where
+     one finger moves the page and two move the map. `onDrawn` runs once the UK is on screen. */
+  function create({ container, outline, make, calm, padding, scrolls, onDrawn, onTileError }) {
     const ukBounds = boundsOf(outline ? outline.flat() : [[49.8, -8.2], [60.9, 1.9]]);
     const sets = new Map(); // id -> { items, options, groups, zoom, markers }
     const shapes = new Map(); // id -> { options, data }
@@ -129,7 +145,8 @@
       container,
       style: { version: 8, glyphs: FONTS, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': SEA } }] },
       bounds: ukBounds,
-      fitBoundsOptions: { padding: 16 },
+      fitBoundsOptions: { padding: padding() },
+      cooperativeGestures: scrolls(),
       maxBounds: [[-40, 40], [34, 68]],
       maxZoom: MAX_ZOOM,
       attributionControl: false, // the credits have their own strip, off the map
@@ -180,21 +197,20 @@
       if (outline) {
         map.addSource('ofm', { type: 'vector', url: TILES });
         const tile = (id, type, layer, extra) => map.addLayer({ id, type, source: 'ofm', 'source-layer': layer, ...extra });
-        tile('water', 'fill', 'water', { paint: { 'fill-color': '#101010' } });
-        tile('woods', 'fill', 'landcover', { minzoom: 9, filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': '#222222' } });
+        tile('water', 'fill', 'water', { paint: { 'fill-color': SEA } });
+        tile('woods', 'fill', 'landcover', { minzoom: 9, filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': '#e3ecdc' } });
         tile('roads-main', 'line', 'transportation', {
           minzoom: 7,
           filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false],
-          paint: { 'line-color': '#4a4a4a', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.4, 14, 3] }
+          paint: { 'line-color': '#b5c0c3', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.4, 14, 3] }
         });
         tile('roads-small', 'line', 'transportation', {
           minzoom: 11,
           filter: ['match', ['get', 'class'], ['secondary', 'tertiary', 'minor'], true, false],
-          paint: { 'line-color': '#383838', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.3, 14, 1.6] }
+          paint: { 'line-color': '#d3dbdd', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.3, 14, 1.6] }
         });
         map.addSource('mask', { type: 'geojson', data: mask });
         map.addLayer({ id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': SEA } });
-        map.addLayer({ id: 'coast', type: 'line', source: 'uk', paint: { 'line-color': '#8a8a8a', 'line-width': 0.8 } });
       }
 
       // Shaded areas go just under this, and so under the place names.
@@ -202,6 +218,8 @@
       map.addLayer({ id: 'above-shapes', type: 'line', source: 'empty' });
 
       if (!outline) return;
+      // Over the shading, so that pale areas do not fade into the sea.
+      map.addLayer({ id: 'coast', type: 'line', source: 'uk', paint: { 'line-color': '#7f9198', 'line-width': 0.8 } });
       const big = outline.filter((ring) => ring.length > 60).map((ring) => simplify(ring, 0.015)).filter((ring) => ring.length > 3);
       const inUk = ['within', { type: 'MultiPolygon', coordinates: big.map((ring) => [ring.map(toLngLat)]) }];
       // Each kind of place appears at a closer zoom than the one before.
@@ -210,13 +228,13 @@
           id: `name-${kind}`, type: 'symbol', source: 'ofm', 'source-layer': 'place', minzoom,
           filter: ['all', ['==', ['get', 'class'], kind], inUk],
           layout: { 'text-field': ['coalesce', ['get', 'name_en'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': size },
-          paint: { 'text-color': '#d0d0d0', 'text-halo-color': SEA, 'text-halo-width': 1.2 }
+          paint: { 'text-color': INK, 'text-halo-color': HALO, 'text-halo-width': 1.6 }
         });
       });
       map.addLayer({
         id: 'name-road', type: 'symbol', source: 'ofm', 'source-layer': 'transportation_name', minzoom: 12.5,
         layout: { 'text-field': ['coalesce', ['get', 'name_en'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'symbol-placement': 'line' },
-        paint: { 'text-color': '#a8a8a8', 'text-halo-color': SEA, 'text-halo-width': 1.2 }
+        paint: { 'text-color': '#4a5b61', 'text-halo-color': HALO, 'text-halo-width': 1.6 }
       });
     }
 
@@ -232,8 +250,16 @@
       labelState();
     });
     map.once('style.load', () => {
+      map.addImage('hatch', hatch(), { pixelRatio: 2 });
       baseLayers();
       ready = true;
+      // Slow or failed background tiles must not hold this up, so wait only for our own outline.
+      const check = () => {
+        if (outline && !map.isSourceLoaded('uk')) return;
+        map.off('render', check);
+        onDrawn();
+      };
+      map.on('render', check);
       waiting.splice(0).forEach((task) => task());
     });
     const whenReady = (task) => (ready ? task() : waiting.push(task));
@@ -265,11 +291,11 @@
         element.classList.toggle('is-selected', item.id === selected);
         element.addEventListener('click', (event) => { event.stopPropagation(); set.options.onPick(item); });
       } else {
-        const look = set.options.cluster(items); // { cls, icon, noun }
+        const look = set.options.cluster(items); // { cls, icon, noun, short }
         element.className = `cluster ${look.cls}`;
         element.innerHTML = look.icon || '';
-        element.append(make('span', '', items.length.toLocaleString('en-GB')));
-        const label = `${items.length.toLocaleString('en-GB')} ${look.noun} here. Zoom in`;
+        element.append(make('span', '', `${items.length.toLocaleString('en-GB')} ${look.short}`));
+        const label = `${items.length.toLocaleString('en-GB')} ${look.noun} close together. Zoom in`;
         element.setAttribute('aria-label', label);
         element.title = label;
         element.classList.toggle('is-selected', items.some((item) => item.id === selected));
@@ -354,12 +380,12 @@
       tip.hidden = true;
       if (!shape || !shape.added) return;
       shape.handlers.forEach(([type, handler]) => map.off(type, `${id}-fill`, handler));
-      [`${id}-fill`, `${id}-line`, `${id}-dash`, `${id}-selected`].forEach((layer) => map.removeLayer(layer));
+      [`${id}-fill`, `${id}-none`, `${id}-line`, `${id}-dash`, `${id}-casing`, `${id}-selected`].forEach((layer) => map.removeLayer(layer));
       map.removeSource(id);
       map.getCanvas().style.cursor = '';
     }
 
-    // Each feature carries: key, fill, line, width, dashed.
+    // Each feature carries: key, fill, line, width, dashed, and empty when there is no figure.
     function shape(id, data, options = {}) {
       removeShape(id);
       const entry = { handlers: [], added: false };
@@ -369,10 +395,16 @@
         entry.added = true;
         map.addSource(id, { type: 'geojson', data });
         const add = (suffix, type, extra) => map.addLayer({ id: `${id}-${suffix}`, type, source: id, ...extra }, 'above-shapes');
-        add('fill', 'fill', { paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': options.opacity || 0.9 } });
+        add('fill', 'fill', { paint: {
+          'fill-color': ['get', 'fill'],
+          // Solid from afar, to match the key. Roads and towns show through close up.
+          'fill-opacity': options.opacity || ['interpolate', ['linear'], ['zoom'], 7, 1, 10, 0.6]
+        } });
+        add('none', 'fill', { filter: ['==', ['get', 'empty'], true], paint: { 'fill-pattern': 'hatch' } });
         add('line', 'line', { filter: ['!=', ['get', 'dashed'], true], paint: { 'line-color': ['get', 'line'], 'line-width': ['get', 'width'] } });
         add('dash', 'line', { filter: ['==', ['get', 'dashed'], true], paint: { 'line-color': ['get', 'line'], 'line-width': ['get', 'width'], 'line-dasharray': [2, 2] } });
-        add('selected', 'line', { filter: ['==', ['get', 'key'], ''], paint: { 'line-color': '#ffffff', 'line-width': 2.5 } });
+        add('casing', 'line', { filter: ['==', ['get', 'key'], ''], paint: { 'line-color': '#ffffff', 'line-width': 7 } });
+        add('selected', 'line', { filter: ['==', ['get', 'key'], ''], paint: { 'line-color': INK, 'line-width': 3 } });
         const on = (type, handler) => { entry.handlers.push([type, handler]); map.on(type, `${id}-fill`, handler); };
         if (options.tip) {
           on('mousemove', (event) => {
@@ -389,7 +421,8 @@
 
     function highlight(id, key) {
       whenReady(() => {
-        if (map.getLayer(`${id}-selected`)) map.setFilter(`${id}-selected`, ['==', ['get', 'key'], key || '']);
+        if (!map.getLayer(`${id}-selected`)) return;
+        ['casing', 'selected'].forEach((part) => map.setFilter(`${id}-${part}`, ['==', ['get', 'key'], key || '']));
       });
     }
 
@@ -397,7 +430,7 @@
 
     function home() {
       atHome = true;
-      map.fitBounds(ukBounds, { padding: 16, duration: 0 });
+      map.fitBounds(ukBounds, { padding: padding(), duration: 0 });
     }
     map.on('movestart', (event) => { if (event.originalEvent) atHome = false; });
 
@@ -407,6 +440,8 @@
       queued = requestAnimationFrame(() => {
         if (!container.clientWidth || !container.clientHeight) return;
         map.resize();
+        if (scrolls()) map.cooperativeGestures.enable();
+        else map.cooperativeGestures.disable();
         if (atHome) home();
         redraw();
       });

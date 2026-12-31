@@ -23,7 +23,7 @@ ISSUES = 'https://github.com/bullet-thief/uk-environment-map/issues'
 
 SECTIONS = ['Wildlife', 'Pollution', 'Climate', 'Projects']
 CATEGORY_LABELS = {'Protection or restoration': 'Land bought or given for nature', 'Disputed': 'Land under threat'}
-STAGES = {'planned': 'Planned', 'under construction': 'Under construction', 'complete': 'Complete'}
+STAGES = ['planned', 'under construction', 'complete']
 COST_NOTES = {
     'Total': 'This is the total cost.',
     'Grant': 'This is a grant, not the total cost.',
@@ -55,14 +55,15 @@ def entries():
         # The site leaves such rows off and warns; here, stop instead of publishing one.
         if not row['name'] or not row['sources'] or not all(s.startswith(('http://', 'https://')) for s in row['sources']):
             raise SystemExit(f'Fix this row first: {row["name"] or row}')
+        if row['kind'] == 'Building' and row['status'] not in STAGES:
+            raise SystemExit(f'Unknown stage "{row["status"]}": {row["name"]}')
         if row['section'] not in SECTIONS:
             raise SystemExit(f'Unknown section "{row["section"]}": {row["name"]}')
     return found
 
 
 def label(row):
-    kind = CATEGORY_LABELS.get(row['category'], row['category']) if row['kind'] == 'Land' else row['kind']
-    return f'{row["section"]} · {kind}'
+    return CATEGORY_LABELS.get(row['category'], row['category']) if row['kind'] == 'Land' else row['kind']
 
 
 def long_date(text):
@@ -78,17 +79,27 @@ def fact(term, value, note=''):
     return f'<div class="fact"><dt>{e(term)}</dt><dd{missing}>{e(value or "Not found")}</dd>{noted}</div>'
 
 
+def outcome(row):
+    """What was found, shown in large type."""
+    return (row['measured_result'] if row['kind'] == 'Building' else row.get('result')) or ''
+
+
+def done(row):
+    """What was done. `what` is an optional column in places.csv."""
+    return row.get('what') or (row.get('summary') if row['kind'] == 'Land' else row.get('features')) or ''
+
+
 def facts(row):
+    """In the same order as `details` in js/app.js."""
+    missing = [] if outcome(row) or row['kind'] == 'Land' else [fact('Result', '')]
     cost = lambda: fact('Cost', row['cost'], COST_NOTES.get(row['cost_type'] or 'Not stated', '') if row['cost'] else '')
     if row['kind'] == 'Building':
         return [
-            fact('Stage', STAGES[row['status']]),
-            fact('Type', row['type']),
-            fact('Environmental features', row['features']),
-            fact('Certification', row['certification']),
+            *missing,
             cost(),
             fact('Design target or prediction', row['design_target'], 'Not a measurement.' if row['design_target'] else ''),
-            fact('Measured result', row['measured_result']),
+            fact('Certification', row['certification']),
+            fact('Type and stage', ', '.join(filter(None, [row['type'], row['status']]))),
             fact('Developer or client', row['developer']),
         ]
     if row['kind'] == 'Land':
@@ -98,18 +109,15 @@ def facts(row):
         if area:
             area = f'{float(area):,.3f}'.rstrip('0').rstrip('.') + ' hectares'
         return [
-            fact('Date', long_date(row['date'])),
-            fact('Category', CATEGORY_LABELS.get(row['category'], row['category'])),
-            fact('What happened', row['summary']),
             *([fact('Buyer, seller and price', max(sale, key=len))] if no_sale
-              else [fact('Buyer', row['buyer']), fact('Seller', row['seller'])]),
+              else [fact('Price', row['price']), fact('Buyer', row['buyer']), fact('Seller', row['seller'])]),
             fact('Area', area),
-            *([] if no_sale else [fact('Price', row['price'])]),
             fact('Stated purpose', row['purpose']),
             fact('Concerns raised, and by whom', row['concerns']),
             fact('Response', row['response']),
+            fact('Date', long_date(row['date'])),
         ]
-    return [cost(), fact('Result', row['result'])]
+    return [*missing, cost()]
 
 
 def slug(name):
@@ -134,7 +142,7 @@ def page(path, title, description, body, listed=True):
   <meta property="og:description" content="{e(description)}">
   <meta property="og:url" content="{e(url)}">
   <meta property="og:image" content="{SITE}social.png">
-  <meta name="theme-color" content="#0d0d0d">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../css/styles.css">
 </head>
@@ -151,20 +159,30 @@ def entry_page(row):
     sources = ''.join(
         f'<dd><a href="{e(s)}" rel="noopener">{e(re.sub(r"^www[.]", "", urlparse(s).hostname))}'
         f'<span class="visually-hidden"> source for {e(row["name"])}</span></a></dd>' for s in row['sources'])
-    checked = row['verified'].lower() == 'yes'
+    checked, date = row['verified'].lower() == 'yes', long_date(row['date_checked'])
+    many = 'sources' if len(row['sources']) > 1 else 'source'
+    if checked:
+        quiet = f'Hand-researched and checked against its {many}' + (f', {date}.' if date else '.')
+    else:
+        quiet = f'Hand-researched. Not yet checked against its {many}.' + (f' Last looked at {date}.' if date else '')
+    result, what = outcome(row), done(row)
     body = f'''    <nav aria-label="Site"><a href="../?entry={row['slug']}">See it on the map</a> · <a href="./">All entries</a></nav>
-    <p class="layer-name">{e(label(row))}</p>
+    <div class="in-{row['section'].lower()}">
+    <p class="kind">{e(label(row))}</p>
     <h1>{e(row['name'])}</h1>
     <p class="place">{e(row['place'])}</p>
-    <div class="labels"><p class="status{' is-checked' if checked else ''}">{'Checked against the source' if checked else 'Not yet checked'}</p><p class="status is-ours">Hand-researched</p></div>
+    {'' if checked else '<p class="status">Not yet checked</p>'}
+    {f'<p class="outcome{" is-long" if len(result) > 60 else ""}">{e(result)}</p>' if result else ''}
+    {f'<p class="done">{e(what)}</p>' if what else ''}
     <dl class="facts">
       {''.join(facts(row))}
-      {fact('Be aware', row['caveat'])}
+      {fact('Be aware', row['caveat'] or 'Nothing noted')}
       <div class="fact"><dt>{'Sources' if len(row['sources']) > 1 else 'Source'}</dt>{sources}</div>
-      {fact('Last checked', long_date(row['date_checked']))}
     </dl>
-    <p class="correction"><a href="{ISSUES}/new?title={quote('Correction: ' + row['name'], safe="!'()*")}" rel="noopener">Report a correction</a></p>'''
-    summary = f'{row["name"]}, {row["place"]}. {label(row)}: cost, result, caveat and sources.'
+    <p class="quiet">{e(quiet)}</p>
+    <p class="correction"><a href="{ISSUES}/new?title={quote('Correction: ' + row['name'], safe="!'()*")}" rel="noopener">Report a correction</a></p>
+    </div>'''
+    summary = f'{row["name"]}, {row["place"]}. {label(row)}: result, cost, caveat and sources.'
     return page(f'entries/{row["slug"]}.html', row['name'], summary, body)
 
 

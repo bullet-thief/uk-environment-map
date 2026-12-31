@@ -5,8 +5,13 @@
 
   const NO_DATA = 'No data';
 
-  // Low to high. Checked to stay in order of brightness for colour-blind visitors.
-  const COLOURS = ['#4a4a4a', '#75583f', '#a3652f', '#d17524', '#ff9a3d'];
+  /* Low to high, in the colour of the section. Darker means more, never worse. Checked to
+     stay in order of brightness for colour-blind visitors. */
+  const COLOURS = {
+    Climate: ['#e3ebf7', '#b9cdeb', '#86a7da', '#4b76bc', '#01388b'],
+    Pollution: ['#f1e3ef', '#d9b8d6', '#ba88b6', '#8f528b', '#5c2a59'],
+    Projects: ['#f3e6d3', '#dfc196', '#c2955a', '#8f5b1f', '#573510']
+  };
 
   /* `steps` are where the second to fifth colours start. They are compared with the
      figure as shown, rounded to one decimal place. */
@@ -79,7 +84,12 @@
   const counted = (count) => (count ? `${count} matching ${count === 1 ? 'grant' : 'grants'}` : 'No matching grants');
   const day = (date) => new Date(`${date}T12:00:00Z`)
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const colourFor = (value, steps) => COLOURS[steps.filter((step) => Number(value.toFixed(1)) >= step).length];
+  const bandOf = (value, steps) => steps.filter((step) => Number(value.toFixed(1)) >= step).length;
+
+  // The dataset each section opens with. Changing section always brings up its own.
+  const BELONGS = { Pollution: 'flytipping', Climate: 'emissions', Projects: 'grants' };
+  const HOME = 'emissions'; // the home map. It has no controls there and is never written in an address
+  const sectionOf = (key) => Object.keys(BELONGS).find((name) => BELONGS[name] === key) || null;
 
   // `app` holds the helpers shared by app.js.
   function connect(app) {
@@ -109,12 +119,13 @@
 
     /* ---------- Map ---------- */
 
-    function style(area, steps) {
+    function style(area, steps, colours) {
       const value = last(area.values);
-      const base = { line: '#0d0d0d', width: 0.7, dashed: false };
-      if (!isKnown(value)) return { ...base, line: '#6a6a6a', fill: '#0d0d0d' };
-      const shaded = { ...base, fill: colourFor(value, steps) };
-      return PARTIAL[area.basis] ? { ...shaded, line: '#ffffff', width: 1.2, dashed: true } : shaded;
+      const base = { line: '#ffffff', width: 0.6, dashed: false, empty: false };
+      // No matching grants is a real answer. A missing figure is not, so it is striped.
+      if (!isKnown(value)) return dataset().list ? { ...base, line: '#9aa9ae', fill: '#f6f8f6' } : { ...base, fill: '#ffffff', empty: true };
+      const shaded = { ...base, fill: colours[bandOf(value, steps)] };
+      return PARTIAL[area.basis] ? { ...shaded, line: '#15282e', width: 1.3, dashed: true } : shaded;
     }
 
     function words(code) {
@@ -143,7 +154,7 @@
         features: areas.features.map((feature) => ({
           type: 'Feature',
           geometry: feature.geometry,
-          properties: { key: feature.properties.code, ...style(figures.areas[feature.properties.code], steps) }
+          properties: { key: feature.properties.code, ...style(figures.areas[feature.properties.code], steps, COLOURS[sectionOf(current)]) }
         }))
       }, { tip: words, onClick: openPage });
       app.legend('shading', buildLegend(current, figures));
@@ -162,15 +173,15 @@
         row.append(swatch, make('span', '', label));
         list.append(row);
       };
-      COLOURS.map((colour, index) => {
+      COLOURS[sectionOf(key)].map((colour, index) => {
         if (bands) return [bands[index], colour];
         if (!index) return [`Under ${steps[0]}`, colour];
         if (index === steps.length) return [`${last(steps)} or more`, colour];
         return [`${steps[index - 1]} to ${steps[index] - 1}.9`, colour];
       }).reverse().forEach(([label, colour]) => addRow(label, '', colour));
       if (areas.some(({ basis }) => PARTIAL[basis])) addRow('Counted differently', 'is-partial');
-      if (areas.some(({ values }) => !isKnown(last(values)))) addRow(isList ? 'None matched' : NO_DATA, 'is-empty');
-      box.append(make('p', 'legend-title', title(last(figures.years))), list);
+      if (areas.some(({ values }) => !isKnown(last(values)))) addRow(isList ? 'None matched' : NO_DATA, isList ? 'is-none' : 'is-empty');
+      box.append(make('p', 'legend-title', title(last(figures.years))), list, make('p', 'legend-note', 'Choose an area to open its page.'));
       return box;
     }
 
@@ -253,36 +264,41 @@
       hide();
       if (key) app.clearSightings();
       current = key;
-      choice.checked = Boolean(key);
+      choice.checked = Boolean(key && own);
       app.changed();
       if (key && !loaded[key]) {
         choice.setAttribute('aria-busy', 'true');
+        app.loading('shading', `Loading ${DATASETS[key].title.toLowerCase()} by council…`);
         try {
           await load(key);
         } catch (error) {
           if (current === key) { current = ''; choice.checked = false; app.changed(); }
           app.showMessage(`${DATASETS[key].title} could not load: ${error.message}. Try choosing it again.`);
         } finally {
+          app.loading('shading', '');
           choice.removeAttribute('aria-busy');
         }
       }
       // Something else may have been chosen while this was loading.
       if (key && current === key) {
         draw();
-        about.hidden = false;
+        about.hidden = !own;
       }
     }
 
     choice.addEventListener('change', () => choose(choice.checked ? own : ''));
     about.addEventListener('click', () => (app.openKind() === 'dataset' ? closePanel() : showAbout()));
 
-    // The dataset each section opens with. Changing section always brings up its own.
-    const BELONGS = { Pollution: 'flytipping', Climate: 'emissions', Projects: 'grants' };
+    // `view` is a section, 'Sites' for energy sites, or null for the home screen.
     function viewChanged(view) {
       own = BELONGS[view] || '';
+      const wanted = view === null ? HOME : own;
       holder.hidden = !own;
       if (own) byId('shade-name').textContent = `${DATASETS[own].title} by council${DATASETS[own].nation ? ` (${DATASETS[own].nation} only)` : ''}`;
-      if (current !== own) choose(own);
+      if (current !== wanted) { choose(wanted); return; }
+      // The same figures as before, such as going from the home screen to Climate.
+      choice.checked = Boolean(own);
+      about.hidden = !own || !loaded[current];
     }
 
     function clear() {
@@ -304,7 +320,7 @@
       focusOn,
       current: () => current,
       set: (isOn) => choose(isOn ? own : ''),
-      sectionOf: (key) => Object.keys(BELONGS).find((name) => BELONGS[name] === key) || null,
+      sectionOf,
       belongsTo: (view) => BELONGS[view] || ''
     };
   }
