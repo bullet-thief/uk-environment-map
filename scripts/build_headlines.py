@@ -3,19 +3,19 @@
 The words, sources and dates are in data/headlines.csv. This script adds the two trend
 lines from the official files and stops if they no longer match the words.
 
-Birds come from Defra's "Wild bird populations in the UK" workbook, worksheet 1. Each new
-release has a new file address: copy it from the page below into BIRDS.
-    https://www.gov.uk/government/statistics/wild-bird-populations-in-the-uk
+Birds come from worksheet 1 of the workbook on Defra's "Wild bird populations in the UK"
+page. The script finds the newest one itself, and takes the published month from the page.
 Emissions come from data/processed/emissions.json, so run build_emissions.py first.
 """
 import csv
 import json
+from datetime import datetime
 import xml.etree.ElementTree as ET
 import zipfile
 
-from common import DATA, PROCESSED, download, write
+from common import DATA, PROCESSED, download, govuk_page, write
 
-BIRDS = 'https://assets.publishing.service.gov.uk/media/6ac76df3f1ba855cc196a901/Wild_bird_populations_in_the_UK_and_England.ods'
+BIRDS = 'government/statistics/wild-bird-populations-in-the-uk'
 TABLE = '{urn:oasis:names:tc:opendocument:xmlns:table:1.0}'
 OFFICE = '{urn:oasis:names:tc:opendocument:xmlns:office:1.0}'
 TEXT = '{urn:oasis:names:tc:opendocument:xmlns:text:1.0}'
@@ -33,19 +33,23 @@ def sheet(path, name):
 
 
 def birds():
-    """The smoothed index for all species in the UK, where 1970 is 100."""
-    rows = [row for row in sheet(download(BIRDS, 'wild_birds.ods'), '1') if row[:3] == ['UK', 'All species', 'All']]
+    """The smoothed index for all species in the UK, where 1970 is 100, and the month it was published."""
+    page = govuk_page(BIRDS, 'wild-birds-page.json', fresh=True)
+    files = [item['url'] for item in page['details']['attachments'] if item.get('url', '').endswith('UK_and_England.ods')]
+    if len(files) != 1:
+        raise SystemExit(f'Expected one wild bird workbook, found {len(files)}. Check https://www.gov.uk/{BIRDS}')
+    rows = [row for row in sheet(download(files[0], 'wild_birds.ods', fresh=True), '1') if row[:3] == ['UK', 'All species', 'All']]
     years = [int(float(row[3])) for row in rows]
     if years != list(range(1970, years[-1] + 1)):
         raise SystemExit(f'The bird figures skip a year: {years}')
-    return years, [round(float(row[5]), 1) for row in rows]
+    return years, [round(float(row[5]), 1) for row in rows], f'{datetime.fromisoformat(page["public_updated_at"]):%B %Y}'
 
 
 def main():
     with open(DATA / 'headlines.csv', encoding='utf-8-sig', newline='') as file:
         rows = {row['id']: row for row in csv.DictReader(file)}
     emissions = json.loads((PROCESSED / 'emissions.json').read_text('utf-8'))
-    bird_years, bird_index = birds()
+    bird_years, bird_index, bird_month = birds()
     average = [round(value, 1) for value in emissions['average']]
 
     checks = [
@@ -54,6 +58,8 @@ def main():
         (rows['emissions']['value'], f'{average[-1]} tonnes'),
         (rows['emissions']['words'], f'of emissions per person, down from {average[0]}'),
         (rows['emissions']['covers'], f'UK, {emissions["years"][0]} to {emissions["years"][-1]}'),
+        (rows['birds']['published'], bird_month),
+        (rows['emissions']['published'], f'{datetime.fromisoformat(emissions["published"]):%B %Y}'),
     ]
     wrong = [f'headlines.csv says "{said}", the data says "{found}"' for said, found in checks if said != found]
     if wrong:

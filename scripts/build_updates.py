@@ -74,6 +74,17 @@ def announced(key):
     return text + (' (provisional)' if details['state'] == 'provisional' else ''), details['release_timestamp'][:10]
 
 
+def still_due(old, updated, following, today):
+    """Keeps a passed date on show while we still hold the figures it was meant to replace.
+
+    The calendar drops a release once its day has passed, even if we never got it."""
+    if not old or not old['due'] or old['updated'] != updated or old['due'] >= today:
+        return following
+    if following[1] and (date.fromisoformat(following[1]) - date.fromisoformat(old['due'])).days < 180:
+        return following  # the same release, put back
+    return old['next'], old['due']
+
+
 def rhythm(key):
     url, name, said, ours = RHYTHM[key]
     page = html.unescape(re.sub(r'<[^>]+>', ' ', download(url, name, fresh=True).read_text('utf-8', 'replace')))
@@ -84,9 +95,11 @@ def main():
     nothing = (NOT_ANNOUNCED, '')
     renewables, headlines = read('renewables.json'), {row['id']: row for row in read('headlines.json')}
     calendar = {key: announced(key) or nothing for key in RELEASES}
-    items = {}
+    items, today = {}, date.today().isoformat()
+    old = read('updates.json')['items'] if (PROCESSED / 'updates.json').exists() else {}
 
     def add(key, title, updated, following):
+        following = still_due(old.get(key), updated, following, today)
         items[key] = {'title': title, 'updated': updated, 'next': following[0], 'due': following[1]}
 
     add('headline-birds', 'Headline: wild birds', headlines['birds']['published'], calendar['birds'])
@@ -128,6 +141,8 @@ def write_sources(items):
         item = items[key]
         line = f'{item["updated"]}. Next update expected: <span{due(item)}>{e(item["next"])}</span>.'
         page = re.sub(rf'(data-dates="{key}">).*?(</dd>)', lambda match: match[1] + line[0].upper() + line[1:] + match[2], page)
+    checked = min(row['date_checked'] for row in read('headlines.json'))
+    page = re.sub(r'(data-checked="headlines">).*?(</dd>)', lambda match: match[1] + words(checked) + match[2], page)
     SOURCES.write_text(page, 'utf-8')
     print('Dates written into sources.html. Now run build_area_pages.py')
 

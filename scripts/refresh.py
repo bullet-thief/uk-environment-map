@@ -19,6 +19,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -38,9 +39,6 @@ SETS = {
 }
 LAST = [['build_search.py'], ['build_updates.py'], ['build_entries.py'], ['build_area_pages.py']]
 
-known = lambda values: [value for value in values if value is not None]
-
-
 def shrunk(what, old, new, least=0.9, most=1.5):
     """A problem if a count moved further than one update should move it."""
     return [] if least * old <= new <= most * old else [f'{what} went from {old:,} to {new:,}']
@@ -50,6 +48,34 @@ def moved(what, old, new, limit):
     """A problem if figures for the same years were revised by more than `limit`."""
     changes = [abs(b - a) / abs(a) for a, b in zip(old, new) if a and b is not None]
     return [f'{what}: past figures changed by up to {max(changes):.0%}'] if changes and max(changes) > limit else []
+
+
+def filled(file):
+    """How many values each field has that are not blank: {field: count}."""
+    counts = Counter()
+
+    def walk(node, field):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                walk(value, key if key.islower() else field)  # not council codes or grid squares
+        elif isinstance(node, list):
+            row = field in ('projects', 'sites')  # tables, where each column is a field
+            for item in node:
+                if row and isinstance(item, list):
+                    for column, value in enumerate(item):
+                        walk(value, f'{field} column {column + 1}')
+                else:
+                    walk(item, field)
+        elif node not in (None, ''):
+            counts[field] += 1
+    walk(file, 'rows')
+    return counts
+
+
+def blanked(old, new):
+    """Problems where values we have now would become blank."""
+    before, after = filled(old), filled(new)
+    return [f'"{field}" had {count:,} values and now has {after[field]:,}' for field, count in before.items() if after[field] < 0.9 * count]
 
 
 def by_year(old, new):
@@ -80,6 +106,7 @@ def problems(name, old, new):
             return [f'missing: {", ".join(sorted(gone))}']
         if old.get('published') and (new['published'] or '') < old['published']:
             found.append(f'it is older ({new["published"] or "no date"}) than ours ({old["published"]})')
+    found += blanked(old, new)
     if name in ('emissions.json', 'sewage.json'):
         found += by_year(old, new)
     elif name == 'headlines.json':
@@ -121,6 +148,10 @@ def problems(name, old, new):
             found.append('the list of trends changed')
         elif any(len(after[key]['values']) < len(line['values']) for key, line in before.items()):
             found.append('some years have gone')
+        else:  # these are revised every year, so allow a lot
+            changes = [abs(b - a) / a for key, line in before.items() for a, b in zip(line['values'], after[key]['values']) if a and b is not None]
+            if changes and statistics.quantiles(changes, n=10)[-1] > 0.25:
+                found.append('past figures changed a lot')
     return found
 
 
