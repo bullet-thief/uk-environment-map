@@ -484,6 +484,14 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 @media (max-width: 960px) { .sidebar { width: 350px; } .headline-row { grid-template-columns: 1fr 120px; } .spark { width: 120px; } .panel { width: 350px; } .sections a { padding: 0 0.5rem; gap: 0.4rem; } }
 
 /* Phones: one page that scrolls, with details in a sheet. Must match sheetQuery in app.js. */
+/* A panel can leave little room beside it, whatever the size of the window. */
+@media (min-width: 721px) {
+  .sections { container: sections / inline-size; }
+  @container sections (max-width: 30rem) { .sections a { justify-content: center; padding: 0 0.2rem; gap: 0.3rem; font-size: 0.92rem; } }
+  .view-bar { flex-wrap: wrap; }
+  #results { flex: 1 1 13rem; }
+}
+
 @media (max-width: 720px), (max-height: 500px) {
   body:not(.page) { display: block; height: auto; overflow: visible; }
   body.has-panel { padding-bottom: 55vh; }
