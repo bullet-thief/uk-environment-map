@@ -70,7 +70,7 @@
     ['Topics', 'Fly-tipping by council', 'Pollution, England only', 'litter rubbish waste pollution dumping', { section: 'pollution' }],
     ['Topics', 'Sewage spills by council', 'Pollution, England only', 'storm overflow water river sea beach pollution discharge', { section: 'pollution', sewage: 'council', shade: 'sewage' }],
     ['Topics', 'Every storm overflow', 'Pollution, on the map, England only', 'sewage spill water river sea beach pollution discharge', { section: 'pollution', sewage: 'sites' }],
-    ['Topics', 'Overflows spilling now', 'Pollution, live, England and Scotland, not validated', 'storm sewage spill water river sea beach swimming pollution discharge real time', { section: 'pollution', sewage: 'live' }],
+    ['Topics', 'Latest overflow readings', 'Pollution, Scotland and most of England, not validated', 'live now storm sewage spill water river sea beach swimming pollution discharge real time', { section: 'pollution', sewage: 'live' }],
     ['Topics', 'UK species trends', 'Wildlife, birds, butterflies, bats, plants and priority species', 'population decline increase biodiversity insect moth mammal nature index', { section: 'wildlife', panel: 'trends' }],
     ['Topics', 'Emissions per person by council', 'Climate', 'carbon pollution greenhouse net zero methane', { section: 'climate' }],
     ['Topics', 'Temperature and rainfall', 'Climate, since the 1800s', 'weather heat hot warming rain climate drought met office', { section: 'climate', panel: 'climate' }],
@@ -250,7 +250,7 @@
       let text = '';
       let better = '';
 
-      if (words.includes('sewage')) content.push(make('p', 'search-note', 'Yearly sewage figures cover England only. Live overflows cover England and Scotland.'));
+      if (words.includes('sewage')) content.push(make('p', 'search-note', 'Yearly sewage figures cover England only. The latest overflow readings cover Scotland and most of England.'));
       if (words.includes('air') && /qualit|pollut/.test(plain(query))) content.push(make('p', 'search-note', 'We do not have air quality figures.'));
       if (found.length) {
         text = `${found.length.toLocaleString('en-GB')} ${found.length === 1 ? 'result' : 'results'} for “${query}”.`;

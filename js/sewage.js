@@ -38,6 +38,7 @@
   const BANDS = ['Did not spill', '1 to 9 spills', '10 to 29', '30 to 59', '60 or more'];
   const bandOf = (spills) => (spills === null ? 'spill-none' : `spill-${STEPS.filter((step) => spills >= step).length}`);
 
+  const ABOUT_SITES = 'About these overflows';
   const byId = (id) => document.getElementById(id);
   const number = (value) => value.toLocaleString('en-GB');
   const times = (count, word) => `${number(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -104,6 +105,7 @@
     let data = null; // the yearly file
     let sites = [];
     let loading = null;
+    let failed = false; // the yearly file could not load
     let wanted = null; // an overflow to open once the file has arrived
     let shownCount = PAGE;
     let feeds = null; // one result per company, or null before the first check ends
@@ -230,6 +232,7 @@
     }
 
     function renderSites() {
+      if (failed) return { text: 'Storm overflows could not load. This does not mean there are none.', cards: [] };
       if (!data) return { text: 'Loading storm overflows…', cards: [] };
       drawSites();
       const unknown = sites.filter((site) => site.spills === null).length;
@@ -243,6 +246,8 @@
     }
 
     async function loadSites() {
+      failed = false;
+      about.textContent = ABOUT_SITES;
       app.loading('sewage', 'Loading storm overflows…');
       try {
         if (!loading) {
@@ -256,8 +261,12 @@
           loading.catch(() => { loading = null; }); // so it can be tried again
         }
         await loading;
-      } catch (error) {
-        if (mode === 'sites') showMessage(`Storm overflows could not load: ${error.message}. Choose them again to retry.`);
+      } catch {
+        if (mode === 'sites') {
+          failed = true;
+          about.textContent = 'Try loading the overflows again';
+          app.update();
+        }
       } finally {
         app.loading('sewage', '');
       }
@@ -291,8 +300,8 @@
       const count = usable.reduce((sum, feed) => sum + feed.on, 0);
       const gap = missing.length ? ` No current data from ${names(missing.map((feed) => feed.company))}.` : '';
       const lead = count
-        ? `${missing.length ? 'At least ' : ''}${times(count, 'overflow')} reported as spilling now`
-        : `No spills reported now by the ${usable.length} companies we could check`;
+        ? `At least ${times(count, 'overflow')} reported as spilling in the latest readings`
+        : `No spills in the latest readings from the ${usable.length} companies we could check`;
       const offline = usable.reduce((sum, feed) => sum + feed.offline, 0);
       const silent = offline ? ` ${times(offline, 'monitor')} sending no data.` : '';
       return `${lead}, England and Scotland. Not validated.${silent} Checked ${clock(checked)}.${gap}`;
@@ -316,6 +325,8 @@
         link('Scottish Water', 'https://www.arcgis.com/home/item.html?id=b5124ddad99e4dff98d56df83cf65ac3'), ', © Scottish Water.');
       return [aware(
         'This comes straight from the companies’ monitors and has not been validated. A monitor can trigger by mistake.',
+        'Scottish Water says its data should not be read as real-time conditions, or as confirmation of pollution. It is refreshed about once an hour.',
+        'Some overflows in England are missing. Dŵr Cymru Welsh Water runs 122, mostly in Cheshire and Herefordshire, and we found no open live data for them.',
         'It is not a guide to whether water is safe for swimming.',
         'It is separate from the yearly figures and cannot be compared with them. Not every overflow in Scotland has a monitor.'), source, elsewhere()];
     }
@@ -340,7 +351,7 @@
       const again = make('button', 'solid-button', 'Check again');
       again.type = 'button';
       again.addEventListener('click', refresh);
-      showPanel({ kind: 'sewage', title: 'Overflows now', opener: about, content: [make('p', 'panel-intro', liveText()), ...(feeds ? [companyList()] : []), again, ...liveNotes()] });
+      showPanel({ kind: 'sewage', title: 'Latest overflow readings', opener: about, content: [make('p', 'panel-intro', liveText()), ...(feeds ? [companyList()] : []), again, ...liveNotes()] });
     }
 
     function liveLegend() {
@@ -350,10 +361,10 @@
       row.innerHTML = pipe('spill-now');
       row.append(make('span', '', 'Reported as spilling'));
       list.append(row);
-      box.append(make('p', 'legend-title', 'Overflows now, not validated'), list);
+      box.append(make('p', 'legend-title', 'Latest readings, not validated'), list);
       const missing = feeds ? left() : [];
       if (missing.length) box.append(make('p', 'legend-warn', `No current data from ${names(missing.map((feed) => feed.company))}.`));
-      box.append(make('p', 'legend-note', 'Wales and Northern Ireland are not included.'));
+      box.append(make('p', 'legend-note', 'Not included: Wales, Northern Ireland, and Dŵr Cymru Welsh Water’s overflows in England.'));
       return box;
     }
 
@@ -418,10 +429,19 @@
       feeds = null;
       checked = null;
       wanted = null;
+      failed = false;
       shownCount = PAGE;
     }
 
-    about.addEventListener('click', () => (app.openKind() === 'sewage' ? closePanel() : showAbout()));
+    about.addEventListener('click', () => {
+      if (failed) {
+        loadSites();
+        app.update();
+        return;
+      }
+      if (app.openKind() === 'sewage') closePanel();
+      else showAbout();
+    });
     document.addEventListener('visibilitychange', () => {
       if (mode === 'live' && !document.hidden && (!checked || Date.now() - checked > EVERY)) refresh();
     });
@@ -430,9 +450,9 @@
       render: () => (mode === 'live' ? renderLive() : renderSites()),
       open: openId,
       show(next) {
-        about.hidden = !next;
-        about.textContent = next === 'live' ? 'See each company' : 'About these overflows';
         if (next === mode) return;
+        about.hidden = !next;
+        about.textContent = next === 'live' ? 'See each company' : ABOUT_SITES;
         stop();
         mode = next;
         if (mode === 'sites') loadSites();

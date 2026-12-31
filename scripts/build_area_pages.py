@@ -201,7 +201,7 @@ def flytipping(data, area):
 
 
 SEWAGE_ELSEWHERE = {
-    'Scotland': 'Scottish Water shares live readings from its monitors. <a href="../?section=pollution&amp;sewage=live">See overflows spilling now</a>.',
+    'Scotland': 'Scottish Water shares recent readings from its monitors. <a href="../?section=pollution&amp;sewage=live">See the latest overflow readings</a>.',
     'Wales': 'Natural Resources Wales publishes <a href="https://www.naturalresourceswales.gov.uk/evidence-and-data/research-and-reports/water-reports/storm-overflow-spill-data-reports?lang=en">yearly reports for Wales</a>.',
     'Northern Ireland': 'Northern Ireland Water has <a href="https://www.niwater.com/about-your-water/storm-overflows/storm-event-duration-monitors">figures for the overflows it monitors</a>.'
 }
@@ -214,7 +214,10 @@ def sewage(data, area, sites):
         return '', ''.join(parts)
     values, years, average, listed = area['values'], data['years'], data['average'], area['listed']
     year, title = years[-1], 'Average spills per storm overflow'
-    live = '<p><a href="../?section=pollution&amp;sewage=live">See overflows spilling now</a>. That is live, has not been validated, and is separate from these figures.</p>'
+    live = '<p><a href="../?section=pollution&amp;sewage=live">See the latest overflow readings</a>. They have not been validated, and are separate from these figures.</p>'
+    welsh = sum(site['company'] == 'Dwr Cymru Welsh Water' for site in sites)
+    if welsh:
+        live = live.replace('</p>', f' They leave out the {plural(welsh, "overflow")} here run by Dŵr Cymru Welsh Water, because we found no open data.</p>')
     checks = source('Environment Agency, storm overflow annual returns', data['source'], long_date(data['published']))
     parts.append('<p>Storm overflows release untreated sewage and rainwater into rivers and the sea, usually when heavy rain fills the sewers.</p>')
     if not listed:
@@ -231,7 +234,7 @@ def sewage(data, area, sites):
                      f'<p class="change">{plural(area["spills"], "spill")} from {plural(counted, "overflow")}, lasting {area["hours"]:,} hours in total. The England average is {one(average[-1])} per overflow.</p>')
         before = values[-2]
         since = change(before, latest)
-        dry = ' The weather in 2025 was unusually dry, which kept spills down.' if year == 2025 else ''
+        dry = ' The weather in 2025 was unusually dry, which kept spills down.' if year == 2025 and before and latest < before else ''
         if since:
             parts.append(f'<p class="change">{since.capitalize()} {years[-2]}, when it was {one(before)}.{dry}</p>')
         gaps = []
@@ -245,7 +248,8 @@ def sewage(data, area, sites):
         parts += [chart(title, years, values, average, 'England average'), table(title, years, values, average, 'England average')]
     most = sorted((site for site in sites if site['spills']), key=lambda site: (-site['spills'], site['name']))[:5]
     if most:
-        items = ''.join(f'<li><a href="../?section=pollution&amp;sewage=sites&amp;overflow={e(site["id"])}">{e(site["name"] or site["id"])}</a>: '
+        items = ''.join((f'<li><a href="../?section=pollution&amp;sewage=sites&amp;overflow={e(site["id"])}">{e(site["name"] or site["id"])}</a>: ' if site['id'] else f'<li>{e(site["name"])}: ')
+                        +
                         f'{plural(site["spills"], "spill")}{", into " + e(site["water"]) if site["water"] else ""}</li>' for site in most)
         parts.append(f'<h3>Most spills in {year}</h3><ul>{items}</ul>')
     parts += [live, aware('Councils do not run the sewers. Water companies do. A high figure is not a verdict on the council.',
