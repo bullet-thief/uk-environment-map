@@ -8,8 +8,9 @@ assessments. The script stops if an indicator's page no longer says what is writ
 import html
 import json
 import re
+from datetime import datetime
 
-from common import download, write
+from common import RAW, download, write
 from xlsx import sheets
 
 SITE = 'https://jncc.gov.uk/our-work/uk-bi-abundance-of-'
@@ -98,9 +99,13 @@ def main():
         resource = re.search(r'resources/([0-9a-f-]{36})"[^>]*>(?:\s*<[^>]+>)*\s*(?:published )?datafile', page.read_text('utf-8', 'replace'))[1]
         listing = download(f'https://jncc.gov.uk/resources/{resource}', f'jncc-{key}-file.html', fresh=True).read_text('utf-8', 'replace')
         url = re.search(r'href="([^"]+\.xlsx)"', listing)[1]
+        # "first published at 09:30 on 17 November 2026", or only "in December 2025"
+        first = re.search(r'first published (?:at [\d:]+ )?(?:on (\d+) |in )(\w+ \d{4})', text_of(RAW / f'jncc-{key}-file.html'))
+        month = datetime.strptime(first[2], '%B %Y')
         updated = re.search(r'Last updated: (\d{4}) Latest data available: (\d{4})', words)
         groups.append({'key': key, 'title': title, 'covers': covers, 'meaning': meaning, 'aware': aware, 'source': f'{SITE}{address}/',
-                       'updated': int(updated[1]), 'latest': int(updated[2]),
+                       'updated': int(updated[1]),
+                       'published': f'{month:%Y-%m}' + (f'-{int(first[1]):02}' if first[1] else ''), 'latest': int(updated[2]),
                        'series': reader(sheets(download(url, f'jncc-{key}-{updated[1]}.xlsx', fresh=True)))})
     # The published changes, to prove the right columns were read.
     ends = {line['name']: round(line['values'][-1] - 100) for group in groups for line in group['series']}

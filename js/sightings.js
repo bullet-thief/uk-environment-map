@@ -79,7 +79,7 @@
       const line = make('p', 'panel-note');
       line.append('Source: ', link('NBN Atlas', 'https://nbnatlas.org'),
         ` and its data partners, retrieved ${day(data.retrieved)}. Records are shared under CC0, CC BY, CC BY-NC or the Open Government Licence. CC BY-NC records are for non-commercial use only.`);
-      return [box, line];
+      return [box, line, EnvUpdates.note('sightings')];
     }
 
     function summary() {

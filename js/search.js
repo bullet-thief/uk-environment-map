@@ -14,6 +14,7 @@
     [/\b(storm|sewer|combined sewer) overflows?\b|\bcsos?\b|\b(raw )?sewage( (spill|discharge|dump|pollution|leak)\w*)?\b|\bsewerage\b/g, 'sewage'],
     [/\bfly[ -]?tip(s|ped|ping|per|pers)?\b|\b(dumped|dumping) (rubbish|waste)\b/g, 'flytipping'],
     [/\bwild ?birds?\b/g, 'bird'],
+    [/\bbats?\b/g, 'batanimal'], // or it would match Bath and battery
     [/\bco2e?\b|\bcarbon (dioxide|emissions?|footprint)\b|\bgreenhouse gas(es)?( emissions?)?\b|\bghg\b/g, 'carbon'],
     [/\bclimate change\b|\bglobal warming\b/g, 'climate'],
     [/\bsolar (farm|panel|park|power|energy)s?\b|\bphotovoltaics?\b|\bpv\b/g, 'solar'],
@@ -71,7 +72,7 @@
     ['Topics', 'Sewage spills by council', 'Pollution, England only', 'storm overflow water river sea beach pollution discharge', { section: 'pollution', sewage: 'council', shade: 'sewage' }],
     ['Topics', 'Every storm overflow', 'Pollution, on the map, England only', 'sewage spill water river sea beach pollution discharge', { section: 'pollution', sewage: 'sites' }],
     ['Topics', 'Latest overflow readings', 'Pollution, Scotland and most of England, not validated', 'live now storm sewage spill water river sea beach swimming pollution discharge real time', { section: 'pollution', sewage: 'live' }],
-    ['Topics', 'UK species trends', 'Wildlife, birds, butterflies, bats, plants and priority species', 'population decline increase biodiversity insect moth mammal nature index', { section: 'wildlife', panel: 'trends' }],
+    ['Topics', 'UK species trends', 'Wildlife, birds, butterflies, bats, plants and priority species', 'birds butterflies bats wild plants flowers priority species population decline increase biodiversity insect mammal nature index', { section: 'wildlife', panel: 'trends' }],
     ['Topics', 'Emissions per person by council', 'Climate', 'carbon pollution greenhouse net zero methane', { section: 'climate' }],
     ['Topics', 'Temperature and rainfall', 'Climate, since the 1800s', 'weather heat hot warming rain climate drought met office', { section: 'climate', panel: 'climate' }],
     ['Topics', 'Flood warnings in force', 'Climate, England only', 'flooding river weather live alert storm', { section: 'climate', panel: 'floods' }],

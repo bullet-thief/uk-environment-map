@@ -48,7 +48,7 @@
           caption: 'Renewable electricity generated in the UK', unit, first,
           columns: [{ name: 'Without waste', values: total }, { name: 'Official total', values: official }]
         }),
-        make('h3', 'flood-heading', `Where it came from in ${latest}`), facts, aware, source
+        make('h3', 'flood-heading', `Where it came from in ${latest}`), facts, aware, source, EnvUpdates.note('renewables')
       ];
     }
 

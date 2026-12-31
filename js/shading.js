@@ -74,10 +74,10 @@
       list: true,
       steps: [2, 4, 7, 11],
       bands: ['1', '2 to 3', '4 to 6', '7 to 10', '11 or more'],
-      legend: () => 'Nature grants, April 2013 to September 2026',
+      legend: (year, latest) => `Nature grants, April 2013 to ${latest}`,
       publisher: 'The National Lottery Heritage Fund',
       credit: ['Grants: ', 'National Lottery Heritage Fund'],
-      intro: () => 'Nature and environment projects that the National Lottery Heritage Fund gave £10,000 or more to, from April 2013 to September 2026.',
+      intro: (year, latest) => `Nature and environment projects that the National Lottery Heritage Fund gave £10,000 or more to, from April 2013 to ${latest}.`,
       warnings: [
         'A grant is not the total cost of a project, or proof that it worked. Amounts are the National Lottery share only, and some larger projects show only their first, development grant.',
         'These grants were picked out by rules about their category and wording, so some nature projects are missed and some entries are only partly about nature.',
@@ -201,7 +201,7 @@
       if (areas.some(({ basis }) => PARTIAL[basis])) addRow('Counted differently', 'is-partial');
       if (areas.some(({ listed }) => listed === 0)) addRow('No overflows listed', 'is-none');
       if (areas.some(({ values, listed }) => listed !== 0 && !isKnown(last(values)))) addRow(isList ? 'None matched' : NO_DATA, isList ? 'is-none' : 'is-empty');
-      box.append(make('p', 'legend-title', title(last(figures.years))), list, make('p', 'legend-note', 'Choose an area to open its page.'));
+      box.append(make('p', 'legend-title', figures.latest ? title('', published(figures.latest)) : title(last(figures.years))), list, make('p', 'legend-note', 'Choose an area to open its page.'));
       return box;
     }
 
@@ -239,9 +239,9 @@
         kind: 'dataset',
         title: dataset().title,
         content: [
-          make('p', 'panel-intro', dataset().list ? dataset().intro() : dataset().intro(latestYear(), show(last(info().average)))),
+          make('p', 'panel-intro', dataset().list ? dataset().intro('', published(info().latest)) : dataset().intro(latestYear(), show(last(info().average)))),
           make('p', '', 'Choose an area on the map, or use “Find your area”, to open its page.'),
-          warning(), sourceNote()
+          warning(), sourceNote(), EnvUpdates.note(current)
         ],
         opener: about
       });

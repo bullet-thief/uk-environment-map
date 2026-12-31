@@ -164,7 +164,7 @@
         app.fact('Water company', site.company),
         app.fact('Monitor working', site.working === null ? '' : `${site.working}% of the year`, site.working !== null && site.working < 90 ? 'Under 90%, so some spills may have been missed.' : ''),
         app.fact('Reference', site.id));
-      return [make('p', 'outcome', result(site)), facts, yearlyWarnings(), yearlySource(), app.correctionLink(title(site))];
+      return [make('p', 'outcome', result(site)), facts, yearlyWarnings(), yearlySource(), EnvUpdates.note('sewage'), app.correctionLink(title(site))];
     }
 
     function open(site) {
@@ -238,7 +238,7 @@
       const unknown = sites.filter((site) => site.spills === null).length;
       const unplaced = sites.filter((site) => site.lat === null).length;
       const intro = make('div', 'list-intro');
-      intro.append(make('p', '', `Every storm overflow in England in the ${data.year} return, most spills first.`), yearlySource(), elsewhere());
+      intro.append(make('p', '', `Every storm overflow in England in the ${data.year} return, most spills first.`), yearlySource(), EnvUpdates.note('sewage'), elsewhere());
       return {
         text: `${times(sites.length, 'storm overflow')} in England, ${data.year}. ${number(unknown)} have no spill figure${unplaced ? `, and ${unplaced} no map position` : ''}.`,
         cards: moreCards([...sites].sort((a, b) => (b.spills ?? -1) - (a.spills ?? -1)), siteCard, intro)
@@ -345,7 +345,7 @@
         if (!data) return;
         showPanel({ kind: 'sewage', title: 'Storm overflows', opener: about, content: [
           make('p', 'panel-intro', 'Storm overflows release untreated sewage and rainwater into rivers and the sea, usually when heavy rain fills the sewers. Each marker is one overflow, shaded by how many times it spilled.'),
-          yearlyWarnings(), yearlySource(), elsewhere()] });
+          yearlyWarnings(), yearlySource(), EnvUpdates.note('sewage'), elsewhere()] });
         return;
       }
       const again = make('button', 'solid-button', 'Check again');

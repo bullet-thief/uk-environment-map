@@ -1,17 +1,19 @@
 """Turns Defra's council fly-tipping download into data/processed/flytipping.json.
 
-Run from any folder:  python3 scripts/build_flytipping.py
+Run from any folder:  python3 scripts/build_flytipping.py FILE.csv
 
-It always looks for the newest file on data.gov.uk. England only: other areas are
-written as having no data.
+Save "Local authority fly tipping incidents" from data.gov.uk in a browser first. Do not
+script that download: the service's robots.txt asks automated tools to stay away.
+https://www.data.gov.uk/dataset/1388104c-3599-4cd2-abb5-ca8ddeeb4c9c/fly-tipping_in_england_
+
+England only: other areas are written as having no data.
 """
 import csv
-import json
+import sys
+from pathlib import Path
 
-from common import council_areas, download, govuk_page, write
+from common import council_areas, govuk_page, write
 
-PACKAGE = 'https://ckan.publishing.service.gov.uk/api/3/action/package_show?id=fly-tipping_in_england_'
-RESOURCE = 'local authority fly tipping incidents'
 PAGE = 'government/statistics/fly-tipping-statistics-for-england'
 
 # Defra says figures before this year were worked out differently and do not compare.
@@ -51,12 +53,9 @@ def read_rows(path):
 
 
 def main():
-    package = json.loads(download(PACKAGE, 'fly-tipping-package.json', fresh=True).read_text('utf-8'))
-    urls = [item['url'] for item in package['result']['resources']
-            if (item['name'] or '').strip().lower().startswith(RESOURCE)]
-    if len(urls) != 1:
-        raise SystemExit(f'Expected one council incidents file on data.gov.uk, found {len(urls)}')
-    rows = read_rows(download(urls[0], urls[0].rsplit('/', 1)[1].replace('+', '-')))
+    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_file():
+        raise SystemExit('Give the file you saved: python3 scripts/build_flytipping.py FILE.csv')
+    rows = read_rows(sys.argv[1])
     page = govuk_page(PAGE, 'fly-tipping-page.json', fresh=True)
 
     years = sorted({row['Year'].strip() for row in rows})

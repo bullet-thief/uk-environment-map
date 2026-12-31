@@ -64,8 +64,8 @@
       link.target = '_blank';
       link.rel = 'noopener';
       link.append(make('span', 'visually-hidden', `: ${group.title} (opens in a new tab)`));
-      source.append('Source: ', link, `, ${data.publisher}, updated ${group.updated}. Open Government Licence v3.0.`);
-      box.append(make('p', 'trend-aware', `Be aware: ${group.aware}`), source);
+      source.append('Source: ', link, `, ${data.publisher}. Open Government Licence v3.0.`);
+      box.append(make('p', 'trend-aware', `Be aware: ${group.aware}`), source, EnvUpdates.note(`species-${group.key}`));
       return box;
     }
 

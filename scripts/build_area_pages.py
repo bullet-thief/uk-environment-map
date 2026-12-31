@@ -90,9 +90,19 @@ def capacity(megawatts):
     return 'capacity not found' if megawatts is None else f'{megawatts:,g} MW'
 
 
-def source(name, url, date, more=''):
-    return (f'<p class="panel-note">Source: {link(url, name)}, published {date}. Open Government Licence v3.0. '
-            f'{more}{link("../sources.html", "More about this data")}.</p>')
+DATES = json.loads((PROCESSED / 'updates.json').read_text('utf-8'))['items']
+
+
+def dates(key):
+    """When a dataset was updated and is next due, from build_updates.py."""
+    item = DATES[key]
+    due = f' data-due="{item["due"]}"' if item['due'] else ''
+    return f'Updated: {e(item["updated"])}. Next update expected: <span{due}>{e(item["next"])}</span>.'
+
+
+def source(name, url, key):
+    return (f'<p class="panel-note">Source: {link(url, name)}. Open Government Licence v3.0. {dates(key)} '
+            f'{link("../sources.html", "More about this data")}.</p>')
 
 
 # ---------- Charts ----------
@@ -164,7 +174,7 @@ def emissions(data, area):
     parts += [aware('A high figure does not mean a council is doing badly. Industry, farming, peatland, main roads or having few '
                     'residents can all push it up, and councils have little influence over some emissions.',
                     'Aviation, shipping, military transport and fluorinated gases are not counted. Nor are emissions from making imported goods.'),
-              source('Department for Energy Security and Net Zero', data['source'], long_date(data['published']))]
+              source('Department for Energy Security and Net Zero', data['source'], 'emissions')]
     return text, ''.join(parts)
 
 
@@ -196,7 +206,7 @@ def flytipping(data, area):
     parts += [aware('Fly-tipping means dumping waste illegally. It is not the same as dropping litter.',
                     'More reports do not mean a council is doing badly. Councils that look hardest for fly-tipping, or make it easy to report, often record the most.',
                     'Councils count in different ways, so compare them with care. Fly-tips cleared by private landowners are not included.'),
-              source('Department for Environment, Food and Rural Affairs', data['source'], long_date(data['published']))]
+              source('Department for Environment, Food and Rural Affairs', data['source'], 'flytipping')]
     return text, ''.join(parts)
 
 
@@ -218,7 +228,7 @@ def sewage(data, area, sites):
     welsh = sum(site['company'] == 'Dwr Cymru Welsh Water' for site in sites)
     if welsh:
         live = live.replace('</p>', f' They leave out the {plural(welsh, "overflow")} here run by Dŵr Cymru Welsh Water, because we found no open data.</p>')
-    checks = source('Environment Agency, storm overflow annual returns', data['source'], long_date(data['published']))
+    checks = source('Environment Agency, storm overflow annual returns', data['source'], 'sewage')
     parts.append('<p>Storm overflows release untreated sewage and rainwater into rivers and the sea, usually when heavy rain fills the sewers.</p>')
     if not listed:
         parts.append(f'<p>No storm overflows are listed in this area in the {year} return.</p>{live}{checks}')
@@ -280,7 +290,7 @@ def grants(data, area):
                     'We picked these grants out by rules about their category and wording and £10,000 or more, so some nature projects are missed '
                     'and some entries are only partly about nature.',
                     'The area is the one the Fund records. It can be where the organisation is based, not where the work happened.'),
-              source('The National Lottery Heritage Fund', data['source'], long_date(data['published']))]
+              source('The National Lottery Heritage Fund', data['source'], 'grants')]
     return text, ''.join(parts)
 
 
@@ -319,7 +329,7 @@ def energy(data, found):
                     'A site waiting to be built may never be built.',
                     'We matched sites to councils by their position. Offshore sites belong to no council, and a few sites have no usable position, so neither are here.'),
               f'<p class="panel-note">Source: {link("https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract", "Renewable Energy Planning Database")}, '
-              f'{data["extract"]} extract, Department for Energy Security and Net Zero. Open Government Licence v3.0. {link("../sources.html", "More about this data")}.</p>']
+              f'{data["extract"]} extract, Department for Energy Security and Net Zero. Open Government Licence v3.0. {dates("energy")} {link("../sources.html", "More about this data")}.</p>']
     return text, ''.join(parts)
 
 
@@ -361,7 +371,7 @@ def species(data, touching):
               aware('This shows where people recorded them, not how many there are. More records often mean more people were looking.',
                     'Records are counted in 10 km squares that cross council borders. We count every square that touches this area, so some sightings were in a neighbouring one.',
                     'No records does not mean an animal is absent. We look for only these four species.'),
-              f'<p class="panel-note">Source: {link("https://nbnatlas.org", "NBN Atlas")} and its data partners, retrieved {long_date(data["retrieved"])}. '
+              f'<p class="panel-note">Source: {link("https://nbnatlas.org", "NBN Atlas")} and its data partners. {dates("sightings")} '
               f'Some records are for non-commercial use only. {link("../sources.html", "Data partners and licences")}.</p>']
     text = f'{listed(seen).capitalize()} {"has" if len(seen) == 1 else "have"} been recorded in or near it since {data["first"]}.' if seen else ''
     return text, ''.join(parts)
@@ -390,6 +400,7 @@ def finder(root='../'):
 
 
 SCRIPTS = '''
+    <script src="../js/updates.js"></script>
     <script src="../js/search.js"></script>
     <script src="../js/find-area.js"></script>'''
 

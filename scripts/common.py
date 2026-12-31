@@ -1,5 +1,6 @@
 """Shared by the build scripts: downloads, council areas and writing files."""
 import json
+import os
 import urllib.request
 from pathlib import Path
 
@@ -10,8 +11,9 @@ BOUNDARIES_NAME = 'Local Authority Districts (May 2026), ultra generalised'
 ONS = 'https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services'
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
-RAW = DATA / 'raw'
-PROCESSED = DATA / 'processed'
+# refresh.py sets these, so new files can be checked before they replace good ones.
+RAW = Path(os.environ.get('RAW_DIR') or DATA / 'raw')
+PROCESSED = Path(os.environ.get('OUT_DIR') or DATA / 'processed')
 
 NATIONS = {'E': 'England', 'N': 'Northern Ireland', 'S': 'Scotland', 'W': 'Wales'}
 
@@ -54,5 +56,7 @@ def council_areas():
 def write(name, content):
     PROCESSED.mkdir(parents=True, exist_ok=True)
     path = PROCESSED / name
-    path.write_text(json.dumps(content, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f'Wrote data/processed/{name} ({path.stat().st_size // 1000} KB)')
+    part = path.with_name(path.name + '.part')
+    part.write_text(json.dumps(content, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    part.replace(path)  # never leaves half a file
+    print(f'Wrote {name} ({path.stat().st_size // 1000} KB)')

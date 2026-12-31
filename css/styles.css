@@ -595,3 +595,4 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var
 .trend-aware { font-size: 0.9rem; }
 .verdict { margin: 0.3rem 0; font-weight: 700; }
 .verdict { color: var(--t, var(--ink)); }
+.dates th, .dates td { width: auto; text-align: left; }

@@ -186,7 +186,8 @@
         picker('Time of year', 'climate-period', Object.entries(PERIODS), period, (value) => { period = value; redraw(); }),
         holder,
         make('p', 'panel-note', 'These are averages over large areas, not towns. “No data” means the figure is not available yet or the record had not started. A winter is named after the year it ends in.'),
-        source
+        source,
+        EnvUpdates.note('climate')
       ];
     }
 

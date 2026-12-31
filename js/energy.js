@@ -72,7 +72,7 @@
         app.fact('Database record last updated', day(project.updated)),
         app.fact('Be aware', 'Copied from the database. This site has not checked it. The position is rounded to about 1 km. The address and postcode fields are left out'),
         app.fact('Database reference', project.ref));
-      return [outcome, facts, source(), app.correctionLink(title(project))];
+      return [outcome, facts, source(), EnvUpdates.note('energy'), app.correctionLink(title(project))];
     }
 
     const inGroup = (project) => {
@@ -166,7 +166,7 @@
     function cards(shown) {
       const sorted = [...shown].sort((a, b) => (b.mw || 0) - (a.mw || 0));
       const intro = make('div', 'list-intro');
-      intro.append(make('p', '', `${number(shown.length)} projects, largest first. Copied from the government’s planning database and not checked by this site. It leaves out small sites, so do not add these up to get a UK total.`), source());
+      intro.append(make('p', '', `${number(shown.length)} projects, largest first. Copied from the government’s planning database and not checked by this site. It leaves out small sites, so do not add these up to get a UK total.`), source(), EnvUpdates.note('energy'));
       const list = [intro, ...sorted.slice(0, shownCount).map(card)];
       if (sorted.length > shownCount) {
         const more = make('button', 'solid-button more', `Show ${Math.min(PAGE, sorted.length - shownCount)} more`);

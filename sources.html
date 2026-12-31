@@ -14,6 +14,33 @@
     <a href="index.html">Back to the map</a>
     <h1>Data sources</h1>
 
+    <h2 id="dates">When each dataset was updated</h2>
+    <p>These dates come from the data and its publishers. Flood warnings and the latest overflow readings are read live, so they are not listed.</p>
+    <div class="figures table-wide dates"><table>
+      <thead><tr><th scope="col">Dataset</th><th scope="col">Updated</th><th scope="col">Next update expected</th></tr></thead>
+      <tbody>
+<!-- dates: made by build_updates.py -->
+      <tr><th scope="row">Headline: wild birds</th><td>October 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Headline: sewage spills</th><td>March 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Headline: government targets</th><td>January 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Emissions per person</th><td>25 June 2026</td><td data-due="2027-06-29">29 June 2027</td></tr>
+      <tr><th scope="row">Fly-tipping</th><td>25 February 2026</td><td data-due="2027-03-31">February to March 2027 (provisional)</td></tr>
+      <tr><th scope="row">Sewage spills by year</th><td>20 August 2026</td><td>No date announced. The source says it updates every year</td></tr>
+      <tr><th scope="row">Species trends: birds</th><td>13 October 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Species trends: butterflies</th><td>26 August 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Species trends: bats</th><td>17 November 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Species trends: wild plants</th><td>17 November 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Species trends: priority species</th><td>December 2025</td><td>No date announced</td></tr>
+      <tr><th scope="row">Temperature and rainfall</th><td>1 December 2026</td><td>No date announced</td></tr>
+      <tr><th scope="row">Lottery nature grants</th><td>19 October 2026</td><td>No date announced. The source says it updates every three months</td></tr>
+      <tr><th scope="row">Wildlife sightings</th><td>26 December 2026, when we collected them</td><td>No date announced</td></tr>
+      <tr><th scope="row">Renewable electricity over time</th><td>30 July 2026</td><td data-due="2027-07-29">29 July 2027</td></tr>
+      <tr><th scope="row">Renewable energy sites</th><td>13 November 2026</td><td>No date announced. The source says it updates every three months</td></tr>
+      <tr><th scope="row">Our own researched entries</th><td>Last checked between 26 December 2026 and 31 December 2026</td><td>No set date. We check them by hand</td></tr>
+<!-- end dates -->
+      </tbody>
+    </table></div>
+
     <h2>Our own researched entries</h2>
     <p>The markers on the map and the UK-wide figures were gathered by hand. Each one says it is hand-researched, links to its own source and gives the date we checked it. They are kept apart from the official datasets below.</p>
     <p>The site has four sections: Wildlife, Pollution, Climate and Projects.</p>
@@ -31,7 +58,7 @@
     <h2>Emissions per person</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://www.gov.uk/government/statistics/uk-local-authority-and-regional-greenhouse-gas-emissions-statistics-2005-to-2024">UK local authority and regional greenhouse gas emissions statistics, 2005 to 2024</a>, Department for Energy Security and Net Zero</dd></div>
-      <div class="fact"><dt>Published</dt><dd>25 June 2026. Downloaded 26 December 2026.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="emissions">25 June 2026. Next update expected: <span data-due="2027-06-29">29 June 2027</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
       <div class="fact"><dt>Covers</dt><dd>All 361 local authorities in England, Scotland, Wales and Northern Ireland, every year from 2005 to 2024.</dd></div>
       <div class="fact"><dt>What we did</dt><dd>We added up carbon dioxide, methane and nitrous oxide from every sector, then divided by the number of residents. The results match the government’s own per-person table.</dd></div>
@@ -43,7 +70,7 @@
     <p>Fly-tipping means dumping waste illegally. It is not the same as dropping litter.</p>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://www.gov.uk/government/statistics/fly-tipping-statistics-for-england">Fly-tipping statistics for England</a>, Department for Environment, Food and Rural Affairs. The council figures are on <a href="https://www.data.gov.uk/dataset/1388104c-3599-4cd2-abb5-ca8ddeeb4c9c/fly-tipping_in_england_">data.gov.uk</a>.</dd></div>
-      <div class="fact"><dt>Published</dt><dd>25 February 2026. Downloaded 26 December 2026.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="flytipping">25 February 2026. Next update expected: <span data-due="2027-03-31">February to March 2027 (provisional)</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
       <div class="fact"><dt>Covers</dt><dd>England only: 296 councils, from 2019-20 to 2024-25. Scotland, Wales and Northern Ireland are not in this data. Defra says earlier years cannot be compared, so we leave them out.</dd></div>
       <div class="fact"><dt>What we did</dt><dd>We show Defra’s own figures for incidents per 1,000 people, rounded to one decimal place. Barnsley and Sheffield were given new area codes in 2025, so we matched their old codes to the new ones.</dd></div>
@@ -54,7 +81,7 @@
     <h2>Sewage spills from storm overflows, by year</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://environment.data.gov.uk/dataset/21e15f12-0df8-4bfc-b763-45226c16a8ac">Event Duration Monitoring: storm overflow annual returns</a>, Environment Agency</dd></div>
-      <div class="fact"><dt>Published</dt><dd>Revised 20 August 2026. Downloaded 31 December 2026.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="sewage">20 August 2026. Next update expected: <span>no date announced. The source says it updates every year</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. © Environment Agency copyright and/or database right 2025. All rights reserved.</dd></div>
       <div class="fact"><dt>Covers</dt><dd>England only, 2021 to 2025. The 2025 return lists 14,303 overflows run by ten companies, including the few in England run by Dŵr Cymru Welsh Water.</dd></div>
       <div class="fact"><dt>What we did</dt><dd>For each council we divided the number of spills by the number of overflows that have a spill figure. We used the council named by the Environment Agency, or the overflow’s position where none was named. Our England averages for 2024 and 2025 match the published 31.8 and 20.5.</dd></div>
@@ -77,7 +104,7 @@
     <h2>UK species trends</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://jncc.gov.uk/ukbi">UK Biodiversity Indicators</a>, Joint Nature Conservation Committee: <a href="https://jncc.gov.uk/our-work/uk-bi-abundance-of-birds/">birds</a>, <a href="https://jncc.gov.uk/our-work/uk-bi-abundance-of-butterflies/">butterflies</a>, <a href="https://jncc.gov.uk/our-work/uk-bi-abundance-of-bats/">bats</a>, <a href="https://jncc.gov.uk/our-work/uk-bi-abundance-of-plants/">plants</a> and <a href="https://jncc.gov.uk/our-work/uk-bi-abundance-of-priority-species/">priority species</a></dd></div>
-      <div class="fact"><dt>Published</dt><dd>Birds, butterflies, bats and plants were updated in 2026. Priority species was last updated in 2025. Downloaded 31 December 2026.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd>On different days. See the <a href="#dates">table of dates</a>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
       <div class="fact"><dt>Covers</dt><dd>Birds: UK, 1970 to 2025, with some groups starting later. Butterflies: UK, 1976 to 2025. Bats: Great Britain, 1999 to 2024. Plants: UK, 2015 to 2025. Priority species: UK, 1970 to 2023.</dd></div>
       <div class="fact"><dt>What we did</dt><dd>Each line starts at 100. We show the smoothed index, except for plants, which has none. “Improving”, “Deteriorating” and “Little or no overall change” are the Committee’s own assessments.</dd></div>
@@ -99,7 +126,7 @@
     <h2>Temperature and rainfall by region</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://www.metoffice.gov.uk/research/climate/maps-and-data/uk-and-regional-series">Met Office UK and regional series</a>, made from weather station readings</dd></div>
-      <div class="fact"><dt>Updated</dt><dd>Files dated 1 December 2026, downloaded by hand on 26 December 2026</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="climate">1 December 2026. Next update expected: <span>no date announced</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. The Met Office does not endorse this site.</dd></div>
       <div class="fact"><dt>Covers</dt><dd>The whole UK: an average for the UK and for ten regions. Rainfall from 1836, temperature from 1884.</dd></div>
       <div class="fact"><dt>Missing</dt><dd>December 2026 and the 2026 yearly figures were not yet published.</dd></div>
@@ -109,7 +136,7 @@
     <h2>National Lottery nature grants</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://www.heritagefund.org.uk/about/insight/open-data">The National Lottery Heritage Fund open data</a></dd></div>
-      <div class="fact"><dt>Updated</dt><dd>Files last changed on 19 October 2026, with awards up to September 2026. Downloaded on 26 December 2026. The Fund updates them every three months.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="grants">19 October 2026. Next update expected: <span>no date announced. The source says it updates every three months</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd><a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a></dd></div>
       <div class="fact"><dt>Covers</dt><dd>England, Scotland, Wales and Northern Ireland: 834 grants in 237 council areas.</dd></div>
       <div class="fact"><dt>How grants are chosen</dt><dd>Grants in the Fund&rsquo;s &ldquo;Landscapes, Nature and Parks&rdquo; category whose title or description mentions nature, or grants from a dedicated nature programme. Awarded from April 2013, &pound;10,000 or more. Emergency, Covid and organisation support funding is left out, as are projects mainly about a built feature.</dd></div>
@@ -119,7 +146,7 @@
     <h2>Recorded wildlife sightings</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://nbnatlas.org">NBN Atlas</a> and its data partners, listed below. <a href="https://nbnatlas.freshdesk.com/support/solutions/articles/201000131927-nbn-atlas-terms-of-use">Terms of use</a>.</dd></div>
-      <div class="fact"><dt>Updated</dt><dd>Retrieved 26 December 2026</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="sightings">26 December 2026, when we collected them. Next update expected: <span>no date announced</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Each record is shared under CC0, CC BY, CC BY-NC or the Open Government Licence. CC BY-NC records may not be used commercially, and this site does not make money. <a href="https://nbnatlas.freshdesk.com/support/solutions/articles/201000131300">NBN Atlas guide to these licences</a>.</dd></div>
       <div class="fact"><dt>What is shown</dt><dd>Hedgehog, water vole, red squirrel and otter: sightings from 2016 to 2026 that a checker accepted, in squares of 10 km. Darker squares have more records, which often means more people were looking. This site has grouped the individual records into a count for each square. The Isle of Man and records with no grid square are left off.</dd></div>
       <div class="fact"><dt>Be aware</dt><dd>These are recorded sightings, not population numbers. A blank square means no records, not that the animal is absent. Squares cross council borders, so a council’s page counts every square that touches it.</dd></div>
@@ -129,7 +156,7 @@
     <h2>Renewable electricity over time</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://www.gov.uk/government/statistics/renewable-sources-of-energy-chapter-6-digest-of-united-kingdom-energy-statistics-dukes">Digest of UK Energy Statistics (DUKES), table 6.2</a>, Department for Energy Security and Net Zero</dd></div>
-      <div class="fact"><dt>Published</dt><dd>30 July 2026. Downloaded 30 December 2026. The next release is due on 29 July 2027.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="renewables">30 July 2026. Next update expected: <span data-due="2027-07-29">29 July 2027</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</dd></div>
       <div class="fact"><dt>Covers</dt><dd>The whole UK, every year from 1990 to 2025.</dd></div>
       <div class="fact"><dt>What we did</dt><dd>The official total includes electricity from the biodegradable part of burned waste. We subtract that published figure, and show the official total beside our own. For 2025 that is 153.0 minus 5.3, which gives 147.6 terawatt-hours after rounding.</dd></div>
@@ -140,7 +167,7 @@
     <h2>Renewable energy sites</h2>
     <dl class="facts">
       <div class="fact"><dt>Source</dt><dd><a href="https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract">Renewable Energy Planning Database</a>, Department for Energy Security and Net Zero.</dd></div>
-      <div class="fact"><dt>Updated</dt><dd>October 2026 extract, downloaded 26 December 2026. Published quarterly.</dd></div>
+      <div class="fact"><dt>Updated</dt><dd data-dates="energy">13 November 2026. Next update expected: <span>no date announced. The source says it updates every three months</span>.</dd></div>
       <div class="fact"><dt>Licence</dt><dd>Open Government Licence v3.0.</dd></div>
       <div class="fact"><dt>What is shown</dt><dd>Projects in all four nations that are operational, under construction or awaiting construction. The database also lists batteries, other storage, waste incinerators and hydrogen sites. We keep those in separate groups and leave them out of the renewable ones. The address and postcode fields are left out, although some site names mention a street. Positions are rounded to about 1 km, names that look like a home are withheld, and operators are shown only when they look like an organisation.</dd></div>
       <div class="fact"><dt>Be aware</dt><dd>The database covers electricity projects over 150 kW, so its sites do not add up to a UK total. This site has not checked the entries. On council pages, sites are matched by position, and offshore sites belong to no council. A project awaiting construction may never be built.</dd></div>
@@ -167,6 +194,7 @@
       <div class="fact"><dt>UK outline</dt><dd>Source: Office for National Statistics licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2024.</dd></div>
     </dl>
   </main>
+<script src="js/updates.js"></script>
 <script src="js/credits.js"></script>
 </body>
 </html>

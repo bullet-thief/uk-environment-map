@@ -2,15 +2,16 @@
 
 Run from any folder:  python3 scripts/build_emissions.py
 
-To move to a newer release, change RELEASE. The script stops if its areas do not
+It finds the newest release by itself. The script stops if its areas do not
 exactly match the council borders (see common.py).
 """
 import csv
+import re
 from collections import defaultdict
 
 from common import council_areas, download, govuk_page, write
 
-RELEASE = 'uk-local-authority-and-regional-greenhouse-gas-emissions-statistics-2005-to-2024'
+COLLECTION = 'government/collections/uk-local-authority-and-regional-greenhouse-gas-emissions-statistics'
 
 CODE = 'Local Authority Code'
 EMISSIONS = 'Territorial emissions (kt CO2e)'
@@ -50,13 +51,19 @@ def per_person(totals, populations, incomplete, key):
 
 
 def main():
-    page = f'government/statistics/{RELEASE}'
-    release = govuk_page(page, f'{RELEASE}.json')
+    # Releases are named after their last year: "...-2005-to-2024".
+    listed = [item['base_path'] for item in govuk_page(COLLECTION, 'emissions-collection.json', fresh=True)['links']['documents']]
+    named = {int(found[1]): path for path in listed if (found := re.search(r'emissions-(?:national-)?statistics-2005-to-(\d{4})$', path))}
+    if not named:
+        raise SystemExit('No emissions release found on GOV.UK. Check the collection page.')
+    page = named[max(named)].lstrip('/')
+    name = page.rsplit('/', 1)[1]
+    release = govuk_page(page, f'{name}.json', fresh=True)
     csv_urls = [item['url'] for item in release['details']['attachments'] if item['url'].endswith('.csv')]
     if len(csv_urls) != 1:
         raise SystemExit(f'Expected one CSV on the release page, found {len(csv_urls)}')
 
-    totals, populations, areas, incomplete = read_emissions(download(csv_urls[0], f'{RELEASE}.csv'))
+    totals, populations, areas, incomplete = read_emissions(download(csv_urls[0], f'{name}.csv'))
     years = sorted({year for _, year in totals})
 
     borders = set(council_areas())
